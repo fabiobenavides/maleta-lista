@@ -1,10 +1,14 @@
 # Maleta Lista
 
+[Español](#español) · [English](#english)
+
+## Español
+
 **App pública:** [Abrir Maleta Lista](https://fabiobenavides.github.io/maleta-lista/) · [English](https://fabiobenavides.github.io/maleta-lista/?lang=en)
 
 Maleta Lista arma un checklist de viaje para cada persona y tramo. Sirve para viajes locales e internacionales, incluso cuando combinás avión, auto, bus, tren, ferry o crucero y visitás varios países. No requiere cuenta, backend ni IA.
 
-## Cómo usarla
+### Cómo usarla
 
 1. **Creá un viaje.** Elegí si es local o internacional. Podés guardar varios viajes y cambiar entre ellos.
 2. **Agregá tramos.** Indicá ciudad, país, fechas, transporte y actividad. Podés elegir la temporada o dejar que la app estime la estación por hemisferio y fecha fuera de los trópicos.
@@ -15,14 +19,18 @@ Maleta Lista arma un checklist de viaje para cada persona y tramo. Sirve para vi
 
 Podés explorar la app con **Cargar ejemplo**: incluye un vuelo a Panamá y un ferry a Isla Taboga.
 
-## Datos y fuentes
+### Agregar un acceso directo en Android
+
+Abrí Maleta Lista en Chrome y tocá **⋮ → Instalar y crear acceso directo → Crear acceso directo → Agregar**. El ícono abre la web en Chrome; no necesitás un APK. [Guía de Chrome](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=es-419)
+
+### Datos y fuentes
 
 - Los viajes, el checklist y la preferencia de idioma se guardan en el navegador con `localStorage`. No se sincronizan entre dispositivos ni dominios. No guardés números de pasaporte u otros datos sensibles.
 - Al buscar una ciudad o consultar el pronóstico, el navegador envía la ciudad o sus coordenadas a [Open-Meteo](https://open-meteo.com/). La API gratuita es para [uso no comercial](https://open-meteo.com/en/terms). Los datos del pronóstico se usan bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Las señales meteorológicas se basan en el pronóstico. No son alertas oficiales ni se envían como notificaciones. La app enlaza a avisos oficiales y fuentes de viaje; no determina requisitos de entrada, tránsito o equipaje.
 - La app no llama a modelos de IA ni consume tokens.
 
-## Desarrollo local
+### Desarrollo local
 
 La app usa HTML, CSS y módulos JavaScript, sin dependencias ni compilación. Serví la raíz del repositorio:
 
@@ -36,9 +44,58 @@ Abrí [localhost:8000](http://localhost:8000). Para probar las reglas del checkl
 node check.mjs
 ```
 
-## Despliegue gratuito
+### Despliegue gratuito
 
 En un repositorio público, activá [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site): **Settings → Pages → Deploy from a branch → main → /(root) → Save**. No se necesitan claves ni variables de entorno para la versión actual.
 
 Si usaste la app en otro sitio o navegador, los viajes guardados no se transfieren automáticamente.
 
+---
+
+## English
+
+**Live app:** [Open Maleta Lista in English](https://fabiobenavides.github.io/maleta-lista/?lang=en) · [Español](https://fabiobenavides.github.io/maleta-lista/)
+
+Maleta Lista creates a travel checklist for each traveler and leg of the trip. Use it for domestic or international trips, including multi-country itineraries that combine flights, cars, buses, trains, ferries, or cruises. No account, backend, or AI required.
+
+### How to use it
+
+1. **Create a trip.** Choose domestic or international. You can save multiple trips and switch between them.
+2. **Add legs.** Enter the city, country, dates, transport, and activity. Choose the season or let the app estimate it from the hemisphere and date for destinations outside the tropics.
+3. **Add travelers.** Use a name or nickname. Age and optional preferences tailor the checklist, for example for children or travelers who need mobility assistance.
+4. **Review your checklist.** Check off tasks, add your own, and filter by traveler, leg, or outstanding tasks. You can also hide and restore suggestions.
+5. **Check the weather.** On each leg, select **Find location for forecast** to choose the correct city, then **Check forecast**. Open-Meteo forecasts cover up to 16 days. If the trip is further away, check again closer to departure.
+6. **Switch languages.** Use **Español / English** to change the interface, suggestions, and source labels without losing progress. Names and tasks you entered stay as written. You can also share a link with `?lang=en`.
+
+Select **Load example** to try a flight to Panama and a ferry to Taboga Island.
+
+### Add a home screen shortcut on Android
+
+Open Maleta Lista in Chrome, then tap **⋮ → Install and create shortcut → Create shortcut → Add**. The icon opens the site in Chrome; no APK is needed. [Chrome help](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=en)
+
+### Data and sources
+
+- Trips, checklist progress, and the language preference are saved in the browser using `localStorage`. They do not sync across devices or domains. Do not store passport numbers or other sensitive information.
+- When you search for a city or check the forecast, your browser sends the city or its coordinates to [Open-Meteo](https://open-meteo.com/). Its free API is for [non-commercial use](https://open-meteo.com/en/terms). Forecast data is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Weather indicators are based on forecasts. They are not official warnings and are not sent as notifications. The app links to official warnings and travel sources; it does not determine entry, transit, or baggage requirements.
+- The app does not call AI models or consume tokens.
+
+### Local development
+
+The app uses HTML, CSS, and JavaScript modules, with no dependencies or build step. Serve the root of the repository:
+
+```sh
+python -m http.server 8000
+```
+
+Open [localhost:8000](http://localhost:8000). To test the checklist rules and both languages:
+
+```sh
+node check.mjs
+```
+
+### Free hosting
+
+For a public repository, enable [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site): **Settings → Pages → Deploy from a branch → main → /(root) → Save**. The current version does not need API keys or environment variables.
+
+If you used the app on another site or in another browser, your saved trips will not transfer automatically.

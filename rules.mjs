@@ -29,7 +29,11 @@ export function signals(d){
  if(d.some(x=>x.code>=95))s.push('storm');
  return s;
 }
+function customChecklist(t){
+ return t.custom.map(i=>({cat:tx('Personalizado', "Custom"),person:'',legs:[],...i}));
+}
 export function checklist(t){
+ if(t.checklistMode==='custom')return customChecklist(t);
  const items=new Map();
  function add(id,title,cat,person='',leg='',src=''){
   if(!items.has(id))items.set(id,{id,title,cat,person,legs:[],src});
@@ -83,7 +87,7 @@ export function checklist(t){
   if(l.mode==='sea'||l.mode==='cruise'){row('boat',tx('Confirmar terminal, embarque, equipaje y condiciones del operador', "Confirm terminal, boarding, baggage and the operator’s requirements"),l.mode==='cruise'?'cruise':'');row('port',tx('Revisar cambios de itinerario y avisos marítimos del puerto', "Check itinerary changes and port marine advisories"));}
   if(t.kind==='international')row('entry',tx('Verificar los requisitos oficiales de entrada o tránsito para este destino', "Check official entry or transit requirements for this destination"),'',tx('Documentos', "Documents"));
  }
- return [...items.values(),...t.custom.map(i=>({cat:tx('Personalizado', "Custom"),person:'',legs:[],...i}))];
+ return [...items.values(),...customChecklist(t)];
 }
 export function dateText(d){return d?new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z')):'';}
 export function seasonText(l){return season(l)==='auto'?tx('Sin estación asignada', "No season set"):seasons[season(l)];}

@@ -19,6 +19,12 @@ Maleta Lista arma un checklist de viaje para cada persona y tramo. Sirve para vi
 
 Podés explorar la app con **Cargar ejemplo**: incluye un vuelo a Panamá y un ferry a Isla Taboga.
 
+### Plantillas de viaje
+
+Abrí **Plantillas** para elegir una lista inicial de playa, senderismo o ciudad, duplicarla y adaptarla, o crear una propia. **Crear viaje** desde una plantilla empieza solo con esas tareas. **Agregar al viaje actual** conserva lo que ya tenés y agrega las tareas que faltan. En **Editar viaje** podés activar las sugerencias automáticas cuando las necesités.
+
+Desde el checklist, **Guardar esta vista como plantilla** copia las tareas visibles con los filtros actuales, sin sus marcas. Las plantillas personales se guardan en el navegador. Editar o borrar una plantilla no altera los viajes que ya la usaron. Los textos copiados quedan en el idioma en que los guardaste.
+
 ### Agregar un acceso directo en Android
 
 Abrí Maleta Lista en Chrome y tocá **⋮ → Instalar y crear acceso directo → Crear acceso directo → Agregar**. El ícono abre la web en Chrome; no necesitás un APK. [Guía de Chrome](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=es-419)
@@ -68,6 +74,12 @@ Maleta Lista creates a travel checklist for each traveler and leg of the trip. U
 6. **Switch languages.** Use **Español / English** to change the interface, suggestions, and source labels without losing progress. Names and tasks you entered stay as written. You can also share a link with `?lang=en`.
 
 Select **Load example** to try a flight to Panama and a ferry to Taboga Island.
+
+### Trip templates
+
+Open **Templates** to choose a starter list for a beach, hiking, or city trip, duplicate and adapt it, or create your own. **Create trip** from a template starts with only its tasks. **Add to current trip** keeps your existing tasks and adds the missing ones. Use **Edit trip** to enable automatic suggestions when you need them.
+
+In the checklist, **Save this view as a template** copies the tasks visible with the current filters without their completion status. Custom templates are saved in the browser. Editing or deleting a template does not change trips that already used it. Copied text stays in the language in which you saved it.
 
 ### Add a home screen shortcut on Android
 

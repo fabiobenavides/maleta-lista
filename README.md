@@ -1,5 +1,7 @@
 # Maleta Lista
 
+**App pública:** [Abrir Maleta Lista](https://fabiobenavides.github.io/maleta-lista/) · [English](https://fabiobenavides.github.io/maleta-lista/?lang=en)
+
 Maleta Lista arma un checklist de viaje para cada persona y tramo. Sirve para viajes locales e internacionales, incluso cuando combinás avión, auto, bus, tren, ferry o crucero y visitás varios países. No requiere cuenta, backend ni IA.
 
 ## Cómo usarla
@@ -36,7 +38,7 @@ node check.mjs
 
 ## Despliegue gratuito
 
-En un repositorio público, activá [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site): **Settings → Pages → Deploy from a branch → main → /(root) → Save**. Para este repositorio, la dirección esperada es `https://fabiobenavides.github.io/maleta-lista/`. No se necesitan claves ni variables de entorno para la versión actual.
+En un repositorio público, activá [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site): **Settings → Pages → Deploy from a branch → main → /(root) → Save**. No se necesitan claves ni variables de entorno para la versión actual.
 
-La [publicación original en ChatGPT Sites](https://maleta-lista.sharktico.chatgpt.site) es independiente de este repositorio. Cambiar de dominio no mueve los viajes guardados.
+Si usaste la app en otro sitio o navegador, los viajes guardados no se transfieren automáticamente.
 

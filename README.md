@@ -25,9 +25,9 @@ Abrí **Plantillas** para elegir una lista inicial de playa, senderismo o ciudad
 
 Desde el checklist, **Guardar esta vista como plantilla** copia las tareas visibles con los filtros actuales, sin sus marcas. Las plantillas personales se guardan en el navegador. Editar o borrar una plantilla no altera los viajes que ya la usaron. Los textos copiados quedan en el idioma en que los guardaste.
 
-### Agregar un acceso directo en Android
+### Instalar como aplicación web en Android
 
-Abrí Maleta Lista en Chrome y tocá **⋮ → Instalar y crear acceso directo → Crear acceso directo → Agregar**. El ícono abre la web en Chrome; no necesitás un APK. [Guía de Chrome](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=es-419)
+Abrí Maleta Lista en Chrome y tocá **⋮ → Instalar y crear acceso directo → Instalar** (el nombre puede variar según el navegador). La app tiene ícono propio y modo independiente; los datos se guardan en el mismo origen. No hace falta APK. Si tu navegador solo ofrece un acceso directo, también podés usarlo. La instalación no garantiza funcionamiento sin conexión. [Guía de Chrome](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=es-419)
 
 ### Datos y fuentes
 
@@ -81,9 +81,9 @@ Open **Templates** to choose a starter list for a beach, hiking, or city trip, d
 
 In the checklist, **Save this view as a template** copies the tasks visible with the current filters without their completion status. Custom templates are saved in the browser. Editing or deleting a template does not change trips that already used it. Copied text stays in the language in which you saved it.
 
-### Add a home screen shortcut on Android
+### Install as an Android web application
 
-Open Maleta Lista in Chrome, then tap **⋮ → Install and create shortcut → Create shortcut → Add**. The icon opens the site in Chrome; no APK is needed. [Chrome help](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=en)
+Open Maleta Lista in Chrome and choose **⋮ → Install and create shortcut → Install** (the menu may vary). The manifest provides a custom icon and standalone display; no APK is needed. If only a shortcut is offered, that also works. Installation does not guarantee offline support. [Chrome help](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=en)
 
 ### Data and sources
 

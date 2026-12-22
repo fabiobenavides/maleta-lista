@@ -1,0 +1,6 @@
+.template-head{margin-bottom:.85rem}.template-card h4{margin:0;font-size:1rem}
+.template-items{margin:.55rem 0;padding-inline-start:1.3rem}.template-items li{margin:.25rem 0}
+.template-actions{margin-top:.7rem}
+#editor textarea{font:inherit;color:#173a30;background:#fff;padding:.65rem .85rem;border-radius:9px;border:1px solid #b6cabe;min-width:0;resize:vertical}
+#editor textarea:focus-visible{outline:3px solid #3e8565;outline-offset:3px}
+@media(max-width:420px){.check{gap:.4rem}.check button{padding-inline:.4rem}}

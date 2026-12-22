@@ -1,17 +1,20 @@
+import {presetTemplates, cleanTasks, copyTemplateTasks, maxTemplateTasks, maxTaskLength} from './templates.mjs';
 import {language, locale, languageUrl, tx} from './language.mjs';
-import {modes,seasons,activities,sources,official,seasonText,signals,checklist,dateText} from './rules.mjs';
+import {modes,seasons,activities,sources,official,seasonText,signals,checklist,dateText} from './rules.mjs?v=templates-1';
 const by=(s)=>document.querySelector(s), dlg=by('#dialog');
 const e=(v)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const id=()=>crypto.randomUUID();
 const key='maleta-lista-v1';
-let db={active:'',trips:[]}, tab='plan', filter={person:'all',leg:'all',pending:false}, timer;
+let db={active:'',trips:[],templates:[]}, page='trip', tab='plan', filter={person:'all',leg:'all',pending:false}, timer;
 try{let x=JSON.parse(localStorage.getItem(key));if(x&&Array.isArray(x.trips))db=x;}catch{}
+if(!Array.isArray(db.templates))db.templates=[];
 // Restore the current checklist view after a language switch.
 const viewKey='maleta-lista-language-view';
 try {
  const view=JSON.parse(sessionStorage.getItem(viewKey));
  sessionStorage.removeItem(viewKey);
  if(view?.trip===db.active && ['plan','list','sources'].includes(view.tab)){
+  page=view.page==='templates'?'templates':'trip';
   tab=view.tab;
   if(view.filter) filter=view.filter;
  }
@@ -29,6 +32,7 @@ function sync(){save();render()}
 function resetFilters(){filter={person:'all',leg:'all',pending:false};}
 function newTrip(name,kind){return{id:id(),name,kind,people:[],legs:[],custom:[],done:{},hidden:{}}}
 function demo(){
+ page='trip';
  const x=newTrip(tx('Ejemplo: Costa Rica a Panamá', "Example: Costa Rica to Panama"),'international');
  x.people=[{id:id(),name:'Alex',age:'39',profile:'adult',hygiene:false},{id:id(),name:'Mar',age:'36',profile:'adult',hygiene:true},{id:id(),name:'Sam',age:'8',profile:'child'}];
  x.legs=[{id:id(),city:tx('Ciudad de Panamá', "Panama City"),country:tx('Panamá', "Panama"),start:'',end:'',mode:'air',season:'auto',activity:'city',place:{lat:8.9936,lon:-79.5197,cc:'PA'}},{id:id(),city:tx('Isla Taboga', "Taboga Island"),country:tx('Panamá', "Panama"),start:'',end:'',mode:'sea',season:'auto',activity:'beach',place:{lat:8.7992,lon:-79.5554,cc:'PA'}}];
@@ -47,24 +51,104 @@ function legCard(l){
 function plan(x){return tx('<div class="layout"><section class="panel"><div class="row between"><h2>Itinerario</h2>', "<div class=\"layout\"><section class=\"panel\"><div class=\"row between\"><h2>Itinerary</h2>")+btn(tx('Agregar tramo', "Add leg"),'leg-add','','primary')+tx('</div><p class="muted">Agregá destinos de paso y escalas si querés revisarlos por separado.</p>', "</div><p class=\"muted\">Add stops and connections to plan them separately.</p>")+
  (x.legs.length?x.legs.map(legCard).join(''):tx('<p class="empty">Todavía no hay destinos.</p>', "<p class=\"empty\">No destinations yet.</p>"))+tx('</section><section class="panel"><div class="row between"><h2>Viajeros</h2>', "</section><section class=\"panel\"><div class=\"row between\"><h2>Travelers</h2>")+btn(tx('Agregar persona', "Add traveler"),'person-add','','primary')+tx('</div><p class="muted">La edad y las preferencias elegidas personalizan lo que lleva cada persona.</p>', "</div><p class=\"muted\">Use each traveler’s age and preferences to tailor their checklist.</p>")+
  (x.people.length?x.people.map(p=>'<article class="entry"><div class="row between"><div><h3>'+e(p.name)+'</h3><small>'+e(({adult:tx('Adulto', "Adult"),child:tx('Niño o adolescente', "Child or teen"),woman:tx('Mujer', "Woman"),man:tx('Hombre', "Man"),other:tx('Otro / sin indicar', "Other / prefer not to say")})[p.profile]??tx('Viajero', "Traveler"))+(p.age!==''?' · '+e(p.age)+tx(' años', " years old"):'')+'</small></div>'+btn(tx('Editar', "Edit"),'person-edit',p.id,'small')+'</div></article>').join(''):tx('<p class="empty">Sin viajeros: se genera un checklist general.</p>', "<p class=\"empty\">No travelers yet. The app creates a general checklist.</p>"))+'</section></div>';}
+function visibleTasks(x,items=checklist(x).filter(i=>!x.hidden[i.id])){
+ return items.filter(i=>(filter.person==='all'||i.person===(filter.person==='shared'?'':filter.person))&&(filter.leg==='all'||i.legs.includes(filter.leg))&&(!filter.pending||!x.done[i.id]));
+}
 function list(x){
  const all=checklist(x), items=all.filter(i=>!x.hidden[i.id]), done=items.filter(i=>x.done[i.id]).length;
  const ppl=Object.fromEntries(x.people.map(p=>[p.id,p.name]));
  const legs=Object.fromEntries(x.legs.map(l=>[l.id,L(l)]));
- const filt=items.filter(i=>(filter.person==='all'||i.person===(filter.person==='shared'?'':filter.person))&&(filter.leg==='all'||i.legs.includes(filter.leg))&&(!filter.pending||!x.done[i.id]));
+ const filt=visibleTasks(x,items);
  const cats=[...new Set(filt.map(i=>i.cat))];
  return '<section class="panel"><div class="row between"><h2>Checklist</h2><span class="pill">'+done+tx(' de ', " of ")+items.length+tx(' listos</span></div><div class="progress" role="progressbar" aria-label="Tareas listas" aria-valuemin="0" aria-valuemax="', " ready</span></div><div class=\"progress\" role=\"progressbar\" aria-label=\"Completed tasks\" aria-valuemin=\"0\" aria-valuemax=\"")+Math.max(1,items.length)+'" aria-valuenow="'+done+'"><span style="width:'+Math.round(100*done/Math.max(1,items.length))+'%"></span></div>'+
  tx('<div class="row filters"><select aria-label="Filtrar por viajero" id="personFilter">', "<div class=\"row filters\"><select aria-label=\"Filter by traveler\" id=\"personFilter\">")+opt({all:tx('Todos los viajeros', "All travelers"),shared:tx('Compartido', "Shared"),...ppl},filter.person)+tx('</select><select aria-label="Filtrar por tramo" id="legFilter">', "</select><select aria-label=\"Filter by leg\" id=\"legFilter\">")+opt({all:tx('Todos los tramos', "All legs"),...legs},filter.leg)+'</select><label class="opts"><input type="checkbox" id="pendingFilter"'+(filter.pending?' checked':'')+tx('> Solo pendientes</label></div>', "> Show only pending</label></div>")+
  tx('<form id="custom" class="row custom"><input name="title" aria-label="Tarea personalizada" placeholder="Agregar una tarea propia" required maxlength="160"><button class="primary">Agregar</button></form>', "<form id=\"custom\" class=\"row custom\"><input name=\"title\" aria-label=\"Custom task\" placeholder=\"Add your own task\" required maxlength=\"160\"><button class=\"primary\">Add</button></form>")+
- (cats.length?cats.map(c=>'<div class="group"><h3>'+c+'</h3>'+filt.filter(i=>i.cat===c).map(i=>'<div class="check'+(x.done[i.id]?' checked':'')+'"><input type="checkbox" id="check-'+e(i.id)+'" data-check="'+e(i.id)+'"'+(x.done[i.id]?' checked':'')+'><label for="check-'+e(i.id)+'"><span>'+e(i.title)+'</span><small>'+[ppl[i.person]||tx('Compartido', "Shared"),...i.legs.map(v=>legs[v])].map(e).join(' · ')+(i.src?' · '+link(i.src):'')+'</small></label>'+btn(tx('<span aria-hidden="true">×</span><span class="sr-only">Ocultar tarea</span>', "<span aria-hidden=\"true\">×</span><span class=\"sr-only\">Hide task</span>"),'hide',i.id,'small')+'</div>').join('')+'</div>').join(''):tx('<p class="empty">No hay tareas con estos filtros.</p>', "<p class=\"empty\">No tasks match these filters.</p>"))+
+ (filt.length?'<div class="template-actions">'+btn(tx('Guardar esta vista como plantilla','Save this view as a template'),'template-from-view','','small')+'</div>':'')+
+ (cats.length?cats.map(c=>'<div class="group"><h3>'+c+'</h3>'+filt.filter(i=>i.cat===c).map(i=>'<div class="check'+(x.done[i.id]?' checked':'')+'"><input type="checkbox" id="check-'+e(i.id)+'" data-check="'+e(i.id)+'"'+(x.done[i.id]?' checked':'')+'><label for="check-'+e(i.id)+'"><span>'+e(i.title)+'</span><small>'+[ppl[i.person]||tx('Compartido', "Shared"),...i.legs.map(v=>legs[v])].map(e).join(' · ')+(i.src?' · '+link(i.src):'')+'</small></label>'+(i.id.startsWith('c:')?btn(tx('Editar','Edit'),'task-edit',i.id,'small'):'')+btn(tx('<span aria-hidden="true">×</span><span class="sr-only">Ocultar tarea</span>', "<span aria-hidden=\"true\">×</span><span class=\"sr-only\">Hide task</span>"),'hide',i.id,'small')+'</div>').join('')+'</div>').join(''):tx('<p class="empty">No hay tareas con estos filtros.</p>', "<p class=\"empty\">No tasks match these filters.</p>"))+
  (all.some(i=>x.hidden[i.id])?'<p class="tinyline">'+btn(tx('Restaurar tareas ocultas', "Restore hidden tasks"),'unhide','','small')+'</p>':'')+'</section>';
 }
 function references(x){
  const ks=new Set(['wmo','weather']);for(const l of x.legs){ks.add(official(l.place?.cc));if(x.kind==='international'&&l.mode==='air')ks.add('iata');if(l.mode==='air'&&l.place?.cc==='US')ks.add('tsa');if(l.mode==='cruise')ks.add('cruise');}
  return tx('<section class="panel"><h2>Fuentes del viaje</h2><p class="empty">Las recomendaciones son preparativos, no determinaciones de requisitos. Para documentos, revisá con las autoridades de cada destino y escala, según el pasaporte de cada viajero. Para clima, usá los avisos de la autoridad local: las señales en esta app salen del pronóstico y no son alertas oficiales ni notificaciones.</p><ul class="linklist">', "<section class=\"panel\"><h2>Travel sources</h2><p class=\"empty\">These are planning suggestions, not official requirements. Check travel documents with authorities for each destination and connection, based on each traveler’s passport. Check local authorities for weather warnings. The app’s forecast indicators are not official warnings or notifications.</p><ul class=\"linklist\">")+[...ks].map(k=>'<li>'+link(k)+'</li>').join('')+'</ul></section>';
 }
+
+function availableTemplates(){
+ return [...presetTemplates(language),...db.templates];
+}
+function templateLibrary(trip){
+ const cards=availableTemplates();
+ const intro=tx('Elegí una plantilla inicial o guardá tus propias listas. Al usar una plantilla, el viaje recibe una copia: los cambios posteriores no se aplican a viajes anteriores.', 'Choose a starter template or save your own lists. Each trip gets a copy, so later edits do not affect existing trips.');
+ const section=(title, rows)=>'<section class="panel"><h3>'+title+'</h3>'+
+  (rows.length?rows.map(tpl=>'<article class="entry template-card"><h4>'+e(tpl.name)+'</h4><ul class="template-items">'+
+  tpl.tasks.map(t=>'<li>'+e(t)+'</li>').join('')+'</ul><div class="buttons">'+
+  btn(tx('Crear viaje','Create trip'),'template-trip',tpl.id,'primary small')+
+  (trip?btn(tx('Agregar al viaje actual','Add to current trip'),'template-apply',tpl.id,'small'):'')+
+  btn(tx('Duplicar','Duplicate'),'template-copy',tpl.id,'small')+
+  (!tpl.preset?btn(tx('Editar plantilla','Edit template'),'template-edit',tpl.id,'small'):'')+
+  '</div></article>').join(''):'<p class="empty">'+tx('Todavía no tenés plantillas propias.','You do not have any custom templates yet.')+'</p>')+
+  '</section>';
+ return '<section><div class="row between template-head"><h2>'+tx('Plantillas de viaje','Trip templates')+'</h2>'+
+  btn(tx('Nueva plantilla','New template'),'template-new','','primary')+'</div><p class="muted template-head">'+intro+'</p>'+
+  (trip?'<p class="template-head"><span class="pill">'+tx('Viaje actual: ','Current trip: ')+e(trip.name)+'</span></p>':'')+
+  '<div class="layout">'+section(tx('Plantillas iniciales','Starter templates'),cards.filter(t=>t.preset))+
+  section(tx('Mis plantillas','My templates'),db.templates)+'</div></section>';
+}
+function templateEditor(original, seed={}){
+ const name=original?.name??seed.name??'';
+ const tasks=original?.tasks??seed.tasks??[];
+ dialog(original?tx('Editar plantilla','Edit template'):tx('Nueva plantilla','New template'),
+  fields('name',tx('Nombre de la plantilla','Template name'),name,'required maxlength="80"')+
+  '<label>'+tx('Tareas, una por línea','Tasks, one per line')+
+  '<textarea name="tasks" rows="7" required aria-describedby="template-help">'+e(tasks.join('\n'))+'</textarea></label>'+
+  '<p id="template-help" class="muted">'+tx('Agregá, editá o reordená hasta 100 tareas.','Add, edit, or reorder up to 100 tasks.')+'</p>', (d, form)=>{
+   const values=cleanTasks(d.get('tasks').split(/\r?\n/));
+   const title=d.get('name').trim();
+   const nameField=form.elements.name, taskField=form.elements.tasks;
+   for(const field of [nameField,taskField])field.setCustomValidity('');
+   if(!title)nameField.setCustomValidity(tx('Escribí un nombre.','Enter a name.'));
+   if(!values.length)taskField.setCustomValidity(tx('Agregá al menos una tarea.','Add at least one task.'));
+   else if(values.length>maxTemplateTasks||values.some(s=>s.length>maxTaskLength))taskField.setCustomValidity(
+    tx('Usá hasta 100 tareas y 160 caracteres por tarea.','Use up to 100 tasks and 160 characters per task.'));
+   if(!form.reportValidity())return false;
+   if(original){original.name=title;original.tasks=values;}
+   else db.templates.push({id:id(),name:title,tasks:values});
+   return true;
+  }, original?()=>{db.templates=db.templates.filter(t=>t.id!==original.id);}:null);
+ const form=by('#editor');
+ form.addEventListener('input',ev=>{ev.target.setCustomValidity?.('');});
+}
+function applyTemplate(trip, template){
+ const additions=copyTemplateTasks(template,checklist(trip).map(item=>item.title),id);
+ if(!additions.length){toast(tx('El viaje ya contiene esas tareas.','This trip already has those tasks.'));return;}
+ trip.custom.push(...additions);
+ page='trip';tab='list';resetFilters();sync();
+ toast(tx('Plantilla agregada al viaje.','Template added to the trip.'));
+}
+function newTripFromTemplate(template){
+ dialog(tx('Crear viaje desde plantilla','Create trip from template'),
+  fields('name',tx('Nombre del viaje','Trip name'),template.name,'required maxlength="80"')+
+  select('kind',tx('Tipo de viaje','Trip type'),{local:'Local',international:tx('Internacional','International')},'local')+
+  '<p class="muted">'+tx('El checklist empieza solo con las tareas de esta plantilla. Podés agregar sugerencias automáticas después en Editar viaje.', 'The checklist starts with only this template’s tasks. You can turn on automatic suggestions later in Edit trip.')+'</p>',d=>{
+   const name=d.get('name').trim();
+   if(!name){toast(tx('Escribí un nombre.','Enter a name.'));return false;}
+   const trip=newTrip(name,d.get('kind'));
+   trip.checklistMode='custom';
+   trip.custom=copyTemplateTasks(template,[],id);
+   db.trips.push(trip);db.active=trip.id;page='trip';tab='list';resetFilters();
+  });
+}
+function editCustomTask(trip, task){
+ dialog(tx('Editar tarea','Edit task'),
+  fields('title',tx('Tarea','Task'),task.title,'required maxlength="160"'),d=>{
+   const title=d.get('title').trim();
+   if(!title){toast(tx('Escribí una tarea.','Enter a task.'));return false;}
+   task.title=title;
+  });
+}
+
 function render(){
- const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
+ const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+btn(page==='templates'?tx('Volver a viajes','Back to trips'):tx('Plantillas','Templates'),'templates-toggle')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
+ if(page==='templates'){by('#app').innerHTML=templateLibrary(x);return;}
  if(!x){by('#app').innerHTML=tx('<section class="panel"><h2>Armá tu primer viaje</h2><p class="empty">Empezá con un destino cercano o con una ruta por varios países. Podés probar primero el ejemplo con un vuelo y un ferry.</p></section>', "<section class=\"panel\"><h2>Plan your first trip</h2><p class=\"empty\">Start with a nearby destination or a trip across several countries. Try the sample trip with a flight and a ferry.</p></section>");return;}
  by('#app').innerHTML='<div class="row between triphead"><div><span class="pill">'+(x.kind==='international'?tx('Internacional', "International"):'Local')+'</span><h2>'+e(x.name)+'</h2></div>'+btn(tx('Editar viaje', "Edit trip"),'trip-edit','','small')+tx('</div><nav class="tabs" aria-label="Secciones del viaje">', "</div><nav class=\"tabs\" aria-label=\"Trip sections\">")+[['plan','Plan'],['list','Checklist'],['sources',tx('Fuentes', "Sources")]].map(([a,b])=>btn(b,'tab',a,tab===a?'active':'')).join('')+'</nav>'+(tab==='plan'?plan(x):tab==='list'?list(x):references(x));
 }
@@ -75,9 +159,9 @@ function dialog(title,content,saveFn,remove){
  dlg.showModal();
 }
 function editTrip(x){
- dialog(x?tx('Editar viaje', "Edit trip"):tx('Nuevo viaje', "New trip"),fields('name',tx('Nombre del viaje', "Trip name"),x?.name,tx('required maxlength="80" placeholder="Ej. Vacaciones en Panamá"', "required maxlength=\"80\" placeholder=\"e.g. Vacation in Panama\""))+select('kind',tx('Tipo de viaje', "Trip type"),{local:'Local',international:tx('Internacional', "International")},x?.kind??'local'),d=>{
+ dialog(x?tx('Editar viaje', "Edit trip"):tx('Nuevo viaje', "New trip"),fields('name',tx('Nombre del viaje', "Trip name"),x?.name,tx('required maxlength="80" placeholder="Ej. Vacaciones en Panamá"', "required maxlength=\"80\" placeholder=\"e.g. Vacation in Panama\""))+select('kind',tx('Tipo de viaje', "Trip type"),{local:'Local',international:tx('Internacional', "International")},x?.kind??'local')+(x?select('checklistMode',tx('Modo del checklist','Checklist mode'),{auto:tx('Sugerencias automáticas y tareas propias','Automatic suggestions and custom tasks'),custom:tx('Solo tareas propias o de plantillas','Only custom or template tasks')},x.checklistMode??'auto'):'') ,d=>{
   const name=d.get('name').trim();if(!name){toast(tx('Escribí un nombre.', "Enter a name."));return false;}
-  if(x){x.name=name;x.kind=d.get('kind');}else{const z=newTrip(name,d.get('kind'));db.trips.push(z);db.active=z.id;tab='plan';resetFilters();}
+  if(x){x.name=name;x.kind=d.get('kind');x.checklistMode=d.get('checklistMode');resetFilters();}else{page='trip';const z=newTrip(name,d.get('kind'));db.trips.push(z);db.active=z.id;tab='plan';resetFilters();}
  },x?()=>{db.trips=db.trips.filter(z=>z!==x);db.active=db.trips[0]?.id??'';resetFilters();tab='plan'}:null);
 }
 function editPerson(p){
@@ -135,6 +219,24 @@ async function forecast(l,b){
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;
  const {act,id:a}=b.dataset,x=t();
+ if(act==='templates-toggle'){
+  page=page==='templates'?'trip':'templates';render();
+  by('[data-act="templates-toggle"]')?.focus();
+ }
+ if(act==='template-new')templateEditor(null);
+ if(act==='template-from-view'&&x)templateEditor(null,{name:x.name,tasks:cleanTasks(visibleTasks(x).map(i=>i.title))});
+ if(act==='task-edit'&&x){
+  const task=x.custom.find(i=>i.id===a);
+  if(task)editCustomTask(x,task);
+ }
+ if(['template-copy','template-edit','template-apply','template-trip'].includes(act)){
+  const template=availableTemplates().find(i=>i.id===a);
+  if(!template)return;
+  if(act==='template-copy')templateEditor(null,{name:template.name.slice(0,72)+tx(' (copia)',' (copy)'),tasks:template.tasks});
+  if(act==='template-edit'&&!template.preset)templateEditor(template);
+  if(act==='template-apply'&&x)applyTemplate(x,template);
+  if(act==='template-trip')newTripFromTemplate(template);
+ }
  if(act==='demo')demo();
  if(act==='trip-add')editTrip();
  if(act==='trip-edit')editTrip(x);
@@ -150,7 +252,7 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('change',ev=>{
  const el=ev.target,x=t();
- if(el.id==='trip-select'){db.active=el.value;tab='plan';resetFilters();sync();}
+ if(el.id==='trip-select'){db.active=el.value;page='trip';tab='plan';resetFilters();sync();}
  if(el.id==='personFilter'){filter.person=el.value;render();by('#personFilter')?.focus();}
  if(el.id==='legFilter'){filter.leg=el.value;render();by('#legFilter')?.focus();}
  if(el.id==='pendingFilter'){filter.pending=el.checked;render();by('#pendingFilter')?.focus();}
@@ -179,7 +281,7 @@ function initLanguage(){
   link.href=languageUrl(target);
   if(target===language) link.setAttribute('aria-current','true');
   link.addEventListener('click',()=>{
-   try{sessionStorage.setItem(viewKey,JSON.stringify({trip:db.active,tab,filter}));}catch{}
+   try{sessionStorage.setItem(viewKey,JSON.stringify({trip:db.active,page,tab,filter}));}catch{}
   });
  }
 }

@@ -34,6 +34,7 @@ jobs:
       - name: Prepare native Android project
         working-directory: android-build
         run: npm run android:prepare
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
       - name: Install compile Android SDK
         run: |
           SDK=$(sed -nE 's/^[[:space:]]*compileSdkVersion[[:space:]]*=[[:space:]]*([0-9]+).*$/\1/p' android-build/android/variables.gradle)

@@ -1,0 +1,20 @@
+{
+  "name": "maleta-lista-android",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "stage": "node prepare.mjs --stage",
+    "android:prepare": "node prepare.mjs",
+    "android:build": "node prepare.mjs --build"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.7.2",
+    "@capacitor/android": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}

@@ -194,10 +194,11 @@ function editLeg(l){
     const b=document.createElement('button');b.type='button';b.className='result';b.textContent=[p.name,p.admin1,p.country].filter(Boolean).join(' · ');
     b.onclick=()=>{place={lat:p.latitude,lon:p.longitude,cc:p.country_code};chosen={city:p.name,country:p.country||p.country_code};f.elements.city.value=chosen.city;f.elements.country.value=chosen.country;results.replaceChildren();status.textContent=tx('Ubicación seleccionada.', "Location selected.");};results.append(b);
    }
-  }catch{if(f.isConnected)status.textContent=tx('No se pudo buscar. Podés guardar el destino manualmente.', "Search was unavailable. You can enter the destination manually.");}
+  }catch{if(f.isConnected)status.textContent=tx('La búsqueda requiere internet. Podés guardar el destino manualmente.', "Search needs internet. You can enter the destination manually.");}
  };
 }
 async function get(url){
+ if(navigator.onLine===false)throw Error('offline');
  const c=new AbortController(), timeout=setTimeout(()=>c.abort(),12000);
  try{const r=await fetch(url,{signal:c.signal,referrerPolicy:'no-referrer'});if(!r.ok)throw Error(r.status);return await r.json();}finally{clearTimeout(timeout);}
 }
@@ -213,7 +214,7 @@ async function forecast(l,b){
   const days=d.time.map((date,j)=>({date,min:d.temperature_2m_min?.[j],max:d.temperature_2m_max?.[j],rain:d.precipitation_probability_max?.[j],wind:d.wind_gusts_10m_max?.[j],code:d.weather_code?.[j]}));
   const dates=l.start?days.filter(z=>z.date>=l.start&&z.date<=(l.end||l.start)):days.slice(0,5);
   l.forecast={days:dates,partial:!!(l.start&&(l.start<days[0]?.date||(l.end||l.start)>days.at(-1)?.date)),when:Date.now()};sync();
- }catch{toast(tx('No se pudo consultar el clima. Revisá la fuente oficial del tramo.', "The forecast is unavailable. Check the official source for this leg."));}
+ }catch{toast(tx('No se pudo actualizar el pronóstico. Revisá tu conexión; tus viajes y el checklist siguen disponibles.', "Unable to update the forecast. Check your connection; trips and checklists remain available."));}
  finally{if(b.isConnected){b.disabled=false;b.textContent=tx('Ver pronóstico', "Check forecast");}}
 }
 document.addEventListener('click',ev=>{

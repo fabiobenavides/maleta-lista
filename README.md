@@ -29,6 +29,42 @@ Desde el checklist, **Guardar esta vista como plantilla** copia las tareas visib
 
 Abrí Maleta Lista en Chrome y tocá **⋮ → Instalar y crear acceso directo → Instalar** (el nombre puede variar según el navegador). La app tiene ícono propio y modo independiente; los datos se guardan en el mismo origen. No hace falta APK. Si tu navegador solo ofrece un acceso directo, también podés usarlo. La instalación no garantiza funcionamiento sin conexión. [Guía de Chrome](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=es-419)
 
+### APK de Android (para usar sin internet)
+
+Además de GitHub Pages, podés compilar una app Android con Capacitor 8. Los archivos HTML, CSS, JavaScript e íconos quedan dentro del APK: podés crear viajes, editar viajeros y tramos, usar plantillas y marcar el checklist desde el primer inicio sin internet. Buscar ciudades, actualizar el pronóstico y abrir fuentes externas sí requiere conexión. Los pronósticos guardados llevan su fecha de consulta y no se actualizan sin internet. El almacenamiento del APK es independiente de Chrome/GitHub Pages; tus viajes existentes no se transfieren automáticamente.
+
+#### Opción 1: generar el APK en GitHub Actions
+
+No necesitás instalar Android Studio ni el SDK en tu computadora para esta opción.
+
+1. Iniciá sesión en GitHub y abrí [Actions](https://github.com/fabiobenavides/maleta-lista/actions) en el repositorio.
+2. Seleccioná el workflow **Android APK**.
+3. Cuando este workflow esté en la rama predeterminada, elegí **Run workflow → main → Run workflow**. También se ejecuta automáticamente en cada push/merge a `main` y en los pull requests dirigidos a `main`.
+4. Abrí la ejecución correspondiente a la rama y commit deseados, esperá que finalice correctamente y, en **Summary → Artifacts**, descargá **maleta-lista-android-debug**.
+5. Descomprimí el ZIP: contiene `app-debug.apk`. Los artefactos se conservan 14 días. Mientras el cambio esté únicamente en un pull request, podés descargar el artefacto de su ejecución exitosa en lugar de lanzar el workflow desde `main`.
+
+#### Opción 2: generar el APK en Windows
+
+Necesitás internet para descargar dependencias y compilar. Instalá Node.js 24, JDK 21 y Android Studio con SDK Android API 36 y Build Tools 36.0.0, según los requisitos de Capacitor 8 ([requisitos](https://capacitorjs.com/docs/v8/getting-started/environment-setup)). Configurá `JAVA_HOME` y `ANDROID_HOME`; en SDK Manager aceptá las licencias e instalá la plataforma indicada por `android-build/android/variables.gradle` después de preparar el proyecto.
+
+Después de bajar los cambios del repo (`git pull` en `main` tras el merge, o la rama del PR para probarlo antes), ejecutá desde PowerShell en la raíz:
+
+```powershell
+cd android-build
+npm ci
+npm run android:prepare
+# Instalá el compileSdkVersion de variables.gradle si aún no está instalado.
+npm run android:build
+```
+
+El APK estará en `android-build/android/app/build/outputs/apk/debug/app-debug.apk`. La preparación genera el proyecto Android local cuando no existe; no necesita modificar los archivos de la web.
+
+#### Instalar, probar y actualizar
+
+Copiá únicamente el APK generado por tu repo o por tu propia compilación al teléfono, abrilo desde el administrador de archivos y permití la instalación desde esa fuente si Android lo solicita. No es necesario instalar desde Google Play.
+
+**Pruebas y actualización:** este APK está firmado para depuración, no es una distribución de producción. Para actualizar sin desinstalar ni perder datos, conservá el mismo ID (`dev.fabesa.maletalista`) y la misma clave de firma. Cada runner de CI puede generar otra clave de depuración: no desinstalés la app si necesitás conservar tus viajes. Para uso continuado, compilá localmente con tu misma clave de depuración (conservá `%USERPROFILE%\.android\debug.keystore` en Windows) o generá una versión release firmada con una clave propia respaldada de forma segura ([firma de APK](https://developer.android.com/studio/publish/app-signing)); no subás la clave a GitHub. Android puede exigir permiso para instalar desde la fuente elegida. Tras instalar, probá modo avión, primer arranque, crear un viaje y plantilla, marcar tareas y reabrir sin conexión.
+
 ### Datos y fuentes
 
 - Los viajes, el checklist y la preferencia de idioma se guardan en el navegador con `localStorage`. No se sincronizan entre dispositivos ni dominios. No guardés números de pasaporte u otros datos sensibles.
@@ -38,7 +74,7 @@ Abrí Maleta Lista en Chrome y tocá **⋮ → Instalar y crear acceso directo �
 
 ### Desarrollo local
 
-La app usa HTML, CSS y módulos JavaScript, sin dependencias ni compilación. Serví la raíz del repositorio:
+La versión web usa HTML, CSS y módulos JavaScript, sin dependencias ni compilación. Serví la raíz del repositorio:
 
 ```sh
 python -m http.server 8000
@@ -85,6 +121,42 @@ In the checklist, **Save this view as a template** copies the tasks visible with
 
 Open Maleta Lista in Chrome and choose **⋮ → Install and create shortcut → Install** (the menu may vary). The manifest provides a custom icon and standalone display; no APK is needed. If only a shortcut is offered, that also works. Installation does not guarantee offline support. [Chrome help](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=en)
 
+### Android APK (offline use)
+
+In addition to GitHub Pages, you can build an Android app using Capacitor 8. Its HTML, CSS, JavaScript and icons are packaged inside the APK: trips, travelers, legs, templates and checklists work offline from the first launch. City lookup, forecast updates and external sources still need internet. Saved forecasts show their retrieval time and cannot update offline. The APK keeps its own storage separate from Chrome/GitHub Pages; existing trips do not transfer automatically.
+
+#### Option 1: build the APK using GitHub Actions
+
+You do not need Android Studio or the SDK installed on your computer for this option.
+
+1. Sign in to GitHub and open [Actions](https://github.com/fabiobenavides/maleta-lista/actions) in the repository.
+2. Select the **Android APK** workflow.
+3. Once the workflow is on the default branch, choose **Run workflow → main → Run workflow**. It also runs automatically on every push/merge to `main` and on pull requests targeting `main`.
+4. Open the run for the desired branch and commit, wait for it to succeed, then download **maleta-lista-android-debug** under **Summary → Artifacts**.
+5. Extract the ZIP: it contains `app-debug.apk`. Artifacts are retained for 14 days. While the change is only in a pull request, you can download the artifact from its successful run instead of dispatching the workflow from `main`.
+
+#### Option 2: build the APK on Windows
+
+Internet is required to download build dependencies. Install Node.js 24, JDK 21 and Android Studio with Android SDK API 36 and Build Tools 36.0.0, following the Capacitor 8 requirements ([requirements](https://capacitorjs.com/docs/v8/getting-started/environment-setup)). Set `JAVA_HOME` and `ANDROID_HOME`; accept SDK licenses and install the platform specified in `android-build/android/variables.gradle` after preparing the project.
+
+After pulling the repository changes (`git pull` on `main` after merging, or check out the PR branch to test beforehand), run in PowerShell from the root:
+
+```powershell
+cd android-build
+npm ci
+npm run android:prepare
+# Install compileSdkVersion from variables.gradle if needed.
+npm run android:build
+```
+
+Find the APK at `android-build/android/app/build/outputs/apk/debug/app-debug.apk`. Preparation generates the Android project locally if missing without changing web assets.
+
+#### Install, test and update
+
+Copy only the APK built by your repository or your own local build to the phone, open it from the file manager and allow installation from that source if Android prompts. Google Play installation is not required.
+
+**Testing and updates:** this is a debug-signed test APK, not a production release. Preserve the application ID (`dev.fabesa.maletalista`) and the same signing key for in-place updates. CI runners can generate different debug keys: do not uninstall if you need to keep your trips. For ongoing use, build locally with the same debug key (keep `%USERPROFILE%\.android\debug.keystore` on Windows) or create a signed release using a safely backed-up private key ([APK signing](https://developer.android.com/studio/publish/app-signing)); never commit the key. Android may require permission to install from the selected source. Test first launch, trip/template creation, checkmarks and reopening in airplane mode.
+
 ### Data and sources
 
 - Trips, checklist progress, and the language preference are saved in the browser using `localStorage`. They do not sync across devices or domains. Do not store passport numbers or other sensitive information.
@@ -94,7 +166,7 @@ Open Maleta Lista in Chrome and choose **⋮ → Install and create shortcut →
 
 ### Local development
 
-The app uses HTML, CSS, and JavaScript modules, with no dependencies or build step. Serve the root of the repository:
+The web version uses HTML, CSS, and JavaScript modules, with no dependencies or build step. Serve the root of the repository:
 
 ```sh
 python -m http.server 8000

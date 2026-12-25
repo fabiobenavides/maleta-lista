@@ -1,3 +1,4 @@
+import {createBackup,parseBackup,restoreBackup,MAX_BACKUP_BYTES} from './backup.mjs';
 import {presetTemplates, cleanTasks, copyTemplateTasks, maxTemplateTasks, maxTaskLength} from './templates.mjs';
 import {language, locale, languageUrl, tx} from './language.mjs';
 import {modes,seasons,activities,sources,official,seasonText,signals,checklist,dateText} from './rules.mjs?v=templates-1';
@@ -147,10 +148,46 @@ function editCustomTask(trip, task){
 }
 
 function render(){
- const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+btn(page==='templates'?tx('Volver a viajes','Back to trips'):tx('Plantillas','Templates'),'templates-toggle')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
+ const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+btn(tx('Copias de seguridad','Backup & restore'),'backup')+btn(page==='templates'?tx('Volver a viajes','Back to trips'):tx('Plantillas','Templates'),'templates-toggle')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
  if(page==='templates'){by('#app').innerHTML=templateLibrary(x);return;}
  if(!x){by('#app').innerHTML=tx('<section class="panel"><h2>Armá tu primer viaje</h2><p class="empty">Empezá con un destino cercano o con una ruta por varios países. Podés probar primero el ejemplo con un vuelo y un ferry.</p></section>', "<section class=\"panel\"><h2>Plan your first trip</h2><p class=\"empty\">Start with a nearby destination or a trip across several countries. Try the sample trip with a flight and a ferry.</p></section>");return;}
  by('#app').innerHTML='<div class="row between triphead"><div><span class="pill">'+(x.kind==='international'?tx('Internacional', "International"):'Local')+'</span><h2>'+e(x.name)+'</h2></div>'+btn(tx('Editar viaje', "Edit trip"),'trip-edit','','small')+tx('</div><nav class="tabs" aria-label="Secciones del viaje">', "</div><nav class=\"tabs\" aria-label=\"Trip sections\">")+[['plan','Plan'],['list','Checklist'],['sources',tx('Fuentes', "Sources")]].map(([a,b])=>btn(b,'tab',a,tab===a?'active':'')).join('')+'</nav>'+(tab==='plan'?plan(x):tab==='list'?list(x):references(x));
+}
+function backupDialog(){
+ const content=tx('El archivo contiene tus viajes, viajeros, plantillas, tareas y preferencias. Es un JSON sin cifrar; solo compartilo con quien confiás. No se envía a ningún servidor por la app.','This file contains your trips, travelers, templates, tasks and preferences. It is unencrypted JSON; share only with someone you trust. The app does not upload it to a server.');
+ by('#dialog-content').innerHTML='<h2 id="dialog-title">'+tx('Copias de seguridad','Backup & restore')+'</h2><p>'+content+'</p><div class="buttons">'+btn(tx('Exportar respaldo','Export backup'),'backup-export','','primary')+'</div><p>'+tx('Antes de restaurar, exportá una copia de tus datos actuales. Restaurar reemplaza todo, no combina archivos.','Before restoring, export your current data. Restore replaces everything; it does not merge files.')+'</p><label>'+tx('Elegir archivo JSON','Choose JSON file')+'<input type="file" id="backup-file" accept=".json,application/json"></label><p id="backup-status" role="status" aria-live="polite"></p><div class="buttons">'+btn(tx('Cerrar','Close'),'close')+'</div>';
+ let readRequest=0;
+ by('#backup-file').onchange=async ev=>{
+  const input=ev.target,status=by('#backup-status'),file=input.files?.[0];input.value='';if(!file)return;const request=++readRequest;
+  if(file.size>MAX_BACKUP_BYTES){status.textContent=tx('Archivo demasiado grande (máximo 5 MB).','File too large (5 MB maximum).');return}
+  try{
+   const backup=parseBackup(await file.text());if(!status.isConnected||!dlg.open||request!==readRequest)return;
+   const question=tx('Vas a REEMPLAZAR todos tus viajes, tareas, plantillas e idioma por este respaldo. Exportá una copia de los datos actuales primero. ¿Confirmás la restauración?','You are about to REPLACE all your trips, tasks, templates and language with this backup. Export your current data first. Confirm restore?');
+   const preview=tx('Viajes: ','Trips: ')+backup.data.trips.length+tx(' · Plantillas: ',' · Templates: ')+backup.data.templates.length+'\n\n';
+   if(!confirm(preview+question)){status.textContent=tx('Restauración cancelada.','Restore cancelled.');return}
+   try{restoreBackup(localStorage,backup,true)}catch{status.textContent=tx('No se pudo guardar el respaldo restaurado; tus datos actuales no cambiaron.','Could not save the restored backup; your current data did not change.');return}
+   db=backup.data;try{sessionStorage.removeItem(viewKey)}catch{}
+   dlg.close();page='trip';tab='plan';resetFilters();location.replace(languageUrl(backup.language));render();
+  }catch{if(status.isConnected)status.textContent=tx('Archivo inválido, incompatible o dañado. No se cambió ningún dato.','Invalid, incompatible or damaged backup. No data changed.')}
+ };
+ dlg.showModal();
+}
+async function exportBackup(button){
+ button.disabled=true;
+ try{
+  const content=createBackup(db,language),filename='maleta-lista-'+new Date().toISOString().slice(0,10)+'-'+crypto.randomUUID()+'.json';
+  const cap=globalThis.Capacitor;
+  if(cap?.isNativePlatform?.()){
+   if(!cap.isPluginAvailable('Filesystem')||!cap.isPluginAvailable('Share'))throw Error('Native backup not available');
+   const {Filesystem,Share}=cap.Plugins;
+   const file=await Filesystem.writeFile({path:filename,data:content,directory:'CACHE',encoding:'utf8'});
+   await Share.share({title:tx('Respaldo de Maleta Lista','Maleta Lista backup'),files:[file.uri]});
+  }else{
+   const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),a=document.createElement('a');
+   a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+ }catch{toast(tx('No se pudo exportar o compartir el respaldo.','Could not export or share the backup.'))}
+ finally{button.disabled=false}
 }
 function dialog(title,content,saveFn,remove){
  by('#dialog-content').innerHTML='<h2 id="dialog-title">'+title+'</h2><form id="editor">'+content+'<footer class="row between"><div>'+(remove?btn(tx('Eliminar', "Delete"),'remove-confirm','','danger'):'')+'</div><div class="buttons">'+btn(tx('Cancelar', "Cancel"),'close')+tx('<button class="primary">Guardar</button></div></footer></form>', "<button class=\"primary\">Save</button></div></footer></form>");
@@ -169,7 +206,7 @@ function editPerson(p){
  dialog(p?tx('Editar viajero', "Edit traveler"):tx('Agregar viajero', "Add traveler"),fields('name',tx('Nombre o apodo', "Name or nickname"),p?.name,'required maxlength="50"')+'<div class="gridfields">'+fields('age',tx('Edad al viajar', "Age at time of travel"),p?.age??'',tx('type="number" min="0" max="120" step="1" placeholder="Opcional"', "type=\"number\" min=\"0\" max=\"120\" step=\"1\" placeholder=\"Optional\""))+select('profile',tx('Perfil (opcional)', "Profile (optional)"),{adult:tx('Adulto', "Adult"),woman:tx('Mujer', "Woman"),man:tx('Hombre', "Man"),child:tx('Niño o adolescente', "Child or teen"),other:tx('Otro / sin indicar', "Other / prefer not to say")},p?.profile??'other')+tx('</div><fieldset class="opts"><legend>Qué necesita empacar</legend>', "</div><fieldset class=\"opts\"><legend>Packing preferences</legend>")+Object.entries(prefs).map(([k,v])=>'<label><input type="checkbox" name="'+k+'"'+(p?.[k]?' checked':'')+'> '+v+'</label>').join('')+'</fieldset>',d=>{
  const name=d.get('name').trim();if(!name){toast(tx('Escribí un nombre o apodo.', "Enter a name or nickname."));return false;}
  const row={id:p?.id??id(),name,age:d.get('age'),profile:d.get('profile'),...Object.fromEntries(Object.keys(prefs).map(k=>[k,d.has(k)]))};if(p)Object.assign(p,row);else x.people.push(row);
- },p?()=>{x.people=x.people.filter(z=>z!==p);resetFilters()}:null);
+ },p?()=>{x.people=x.people.filter(z=>z!==p);for(const c of x.custom)if(c.person===p.id)c.person='';resetFilters()}:null);
 }
 function editLeg(l){
  const x=t();let place=l?.place, chosen=l?{city:l.city,country:l.country}:null, req=0;
@@ -180,7 +217,7 @@ function editLeg(l){
  const keep=l&&l.city===city&&l.country===country&&l.start===start&&l.end===end&&l.place===place;
  const row={id:l?.id??id(),city,country,start,end,place,mode:d.get('mode'),activity:d.get('activity'),season:d.get('season'),forecast:keep?l.forecast:null};
  if(l)Object.assign(l,row);else x.legs.push(row);
- },l?()=>{x.legs=x.legs.filter(z=>z!==l);resetFilters()}:null);
+ },l?()=>{x.legs=x.legs.filter(z=>z!==l);for(const c of x.custom)c.legs=c.legs.filter(id=>id!==l.id);resetFilters()}:null);
  const f=by('#editor'), status=by('#geostatus'), results=by('#georesults');
  f.querySelector('[data-act=geo]').onclick=async()=>{
   const name=f.elements.city.value.trim();if(name.length<2){status.textContent=tx('Escribí al menos dos letras de la ciudad.', "Enter at least two letters of the city’s name.");return;}
@@ -210,7 +247,7 @@ async function forecast(l,b){
   const p=new URLSearchParams({latitude:l.place.lat,longitude:l.place.lon,timezone:'auto',forecast_days:'16',daily:'temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_gusts_10m_max,weather_code'});
   const {daily:d}=await get('https://api.open-meteo.com/v1/forecast?'+p);
   if(!d?.time)throw Error(tx('Sin pronóstico', "No forecast"));
-  if(!x.legs.includes(l)||l.start!==snapshot[0]||l.end!==snapshot[1]||l.place!==snapshot[2])return;
+  if(!db.trips.includes(x)||!x.legs.includes(l)||l.start!==snapshot[0]||l.end!==snapshot[1]||l.place!==snapshot[2])return;
   const days=d.time.map((date,j)=>({date,min:d.temperature_2m_min?.[j],max:d.temperature_2m_max?.[j],rain:d.precipitation_probability_max?.[j],wind:d.wind_gusts_10m_max?.[j],code:d.weather_code?.[j]}));
   const dates=l.start?days.filter(z=>z.date>=l.start&&z.date<=(l.end||l.start)):days.slice(0,5);
   l.forecast={days:dates,partial:!!(l.start&&(l.start<days[0]?.date||(l.end||l.start)>days.at(-1)?.date)),when:Date.now()};sync();
@@ -238,6 +275,8 @@ document.addEventListener('click',ev=>{
   if(act==='template-apply'&&x)applyTemplate(x,template);
   if(act==='template-trip')newTripFromTemplate(template);
  }
+ if(act==='backup')backupDialog();
+ if(act==='backup-export')exportBackup(b);
  if(act==='demo')demo();
  if(act==='trip-add')editTrip();
  if(act==='trip-edit')editTrip(x);

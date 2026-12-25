@@ -11,7 +11,7 @@ const android = join(here, 'android');
 const nativePublic = join(android, 'app', 'src', 'main', 'assets', 'public');
 const apk = join(android, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
 // Only runtime files are copied, never the entire checkout or local data.
-const assets = ['index.html', 'app.mjs', 'language.mjs', 'rules.mjs', 'templates.mjs',
+const assets = ['index.html', 'app.mjs', 'backup.mjs', 'language.mjs', 'rules.mjs', 'templates.mjs',
   'style.css', 'language-switch.css', 'templates.css', 'manifest.webmanifest',
   'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'maskable-512.png'];
 

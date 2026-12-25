@@ -8,6 +8,10 @@
 
 Maleta Lista creates a travel checklist for each traveler and leg of the trip. Use it for domestic or international trips, including multi-country itineraries that combine flights, cars, buses, trains, ferries, or cruises. No account, backend, or AI required.
 
+### Backup and restore
+
+Use **Backup & restore** to export all trips, travelers, legs, checklist completion and hidden tasks, saved forecasts, custom templates and language as a versioned JSON file. Web downloads the file; Android opens the system share sheet (including compatible file managers). To restore, select your JSON file and explicitly confirm replacement of all existing data. Export current data first. Invalid, incompatible or oversized files (maximum 5 MB) are rejected. The unencrypted file contains personal information; share it only with trusted people. No server or AI is involved. A backup can be used across browsers, devices and the APK. The APK's share sheet/file picker are provided by Android; their destinations may need internet, but exporting/restoring local files does not.
+
 ### How to use it
 
 1. **Create a trip.** Choose domestic or international. You can save multiple trips and switch between them.
@@ -99,6 +103,10 @@ If you used the app on another site or in another browser, your saved trips will
 **App pública:** [Abrir Maleta Lista](https://fabiobenavides.github.io/maleta-lista/) · [English](https://fabiobenavides.github.io/maleta-lista/?lang=en)
 
 Maleta Lista arma un checklist de viaje para cada persona y tramo. Sirve para viajes locales e internacionales, incluso cuando combinás avión, auto, bus, tren, ferry o crucero y visitás varios países. No requiere cuenta, backend ni IA.
+
+### Copias de seguridad y restauración
+
+Usá **Copias de seguridad** para exportar todos los viajes, viajeros, tramos, tareas marcadas u ocultas, pronósticos guardados, plantillas propias e idioma en un JSON versionado. La web descarga el archivo; Android abre el menú de compartir (incluye administradores de archivos compatibles). Para restaurar, elegí el archivo JSON y confirmá expresamente el reemplazo total. Exportá primero los datos actuales. Archivos inválidos, incompatibles o demasiado grandes (máximo 5 MB) se rechazan. El archivo no está cifrado y contiene información personal: compartilo solo con personas de confianza. No intervienen servidores ni IA. Podés usar el respaldo entre navegadores, dispositivos y el APK. Algunos destinos del menú de compartir requieren internet, pero exportar/restaurar archivos locales no.
 
 ### Cómo usarla
 

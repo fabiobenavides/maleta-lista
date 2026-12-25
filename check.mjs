@@ -54,3 +54,5 @@ if(!english){
 }
 console.log('OK: plantillas, copias independientes y sin duplicados; español, inglés, mismos IDs; hemisferios, trópico, señales del tiempo, fuentes, transporte, menores, preferencias, agrupación, viaje local e IDs.');
 
+
+await import('./backup-check.mjs');

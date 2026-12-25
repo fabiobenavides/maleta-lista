@@ -1,3 +1,4 @@
+import {checklistText,copyText,supportsNativeShare,shareText} from './text-export.mjs';
 import {createBackup,parseBackup,restoreBackup,MAX_BACKUP_BYTES} from './backup.mjs';
 import {presetTemplates, cleanTasks, copyTemplateTasks, maxTemplateTasks, maxTaskLength} from './templates.mjs';
 import {language, locale, languageUrl, tx} from './language.mjs';
@@ -64,6 +65,7 @@ function list(x){
  return '<section class="panel"><div class="row between"><h2>Checklist</h2><span class="pill">'+done+tx(' de ', " of ")+items.length+tx(' listos</span></div><div class="progress" role="progressbar" aria-label="Tareas listas" aria-valuemin="0" aria-valuemax="', " ready</span></div><div class=\"progress\" role=\"progressbar\" aria-label=\"Completed tasks\" aria-valuemin=\"0\" aria-valuemax=\"")+Math.max(1,items.length)+'" aria-valuenow="'+done+'"><span style="width:'+Math.round(100*done/Math.max(1,items.length))+'%"></span></div>'+
  tx('<div class="row filters"><select aria-label="Filtrar por viajero" id="personFilter">', "<div class=\"row filters\"><select aria-label=\"Filter by traveler\" id=\"personFilter\">")+opt({all:tx('Todos los viajeros', "All travelers"),shared:tx('Compartido', "Shared"),...ppl},filter.person)+tx('</select><select aria-label="Filtrar por tramo" id="legFilter">', "</select><select aria-label=\"Filter by leg\" id=\"legFilter\">")+opt({all:tx('Todos los tramos', "All legs"),...legs},filter.leg)+'</select><label class="opts"><input type="checkbox" id="pendingFilter"'+(filter.pending?' checked':'')+tx('> Solo pendientes</label></div>', "> Show only pending</label></div>")+
  tx('<form id="custom" class="row custom"><input name="title" aria-label="Tarea personalizada" placeholder="Agregar una tarea propia" required maxlength="160"><button class="primary">Agregar</button></form>', "<form id=\"custom\" class=\"row custom\"><input name=\"title\" aria-label=\"Custom task\" placeholder=\"Add your own task\" required maxlength=\"160\"><button class=\"primary\">Add</button></form>")+
+ '<div class="template-actions">'+btn(tx('Exportar como texto','Export as text'),'text-export','','small')+'</div>'+ 
  (filt.length?'<div class="template-actions">'+btn(tx('Guardar esta vista como plantilla','Save this view as a template'),'template-from-view','','small')+'</div>':'')+
  (cats.length?cats.map(c=>'<div class="group"><h3>'+c+'</h3>'+filt.filter(i=>i.cat===c).map(i=>'<div class="check'+(x.done[i.id]?' checked':'')+'"><input type="checkbox" id="check-'+e(i.id)+'" data-check="'+e(i.id)+'"'+(x.done[i.id]?' checked':'')+'><label for="check-'+e(i.id)+'"><span>'+e(i.title)+'</span><small>'+[ppl[i.person]||tx('Compartido', "Shared"),...i.legs.map(v=>legs[v])].map(e).join(' · ')+(i.src?' · '+link(i.src):'')+'</small></label>'+(i.id.startsWith('c:')?btn(tx('Editar','Edit'),'task-edit',i.id,'small'):'')+btn(tx('<span aria-hidden="true">×</span><span class="sr-only">Ocultar tarea</span>', "<span aria-hidden=\"true\">×</span><span class=\"sr-only\">Hide task</span>"),'hide',i.id,'small')+'</div>').join('')+'</div>').join(''):tx('<p class="empty">No hay tareas con estos filtros.</p>', "<p class=\"empty\">No tasks match these filters.</p>"))+
  (all.some(i=>x.hidden[i.id])?'<p class="tinyline">'+btn(tx('Restaurar tareas ocultas', "Restore hidden tasks"),'unhide','','small')+'</p>':'')+'</section>';
@@ -152,6 +154,21 @@ function render(){
  if(page==='templates'){by('#app').innerHTML=templateLibrary(x);return;}
  if(!x){by('#app').innerHTML=tx('<section class="panel"><h2>Armá tu primer viaje</h2><p class="empty">Empezá con un destino cercano o con una ruta por varios países. Podés probar primero el ejemplo con un vuelo y un ferry.</p></section>', "<section class=\"panel\"><h2>Plan your first trip</h2><p class=\"empty\">Start with a nearby destination or a trip across several countries. Try the sample trip with a flight and a ferry.</p></section>");return;}
  by('#app').innerHTML='<div class="row between triphead"><div><span class="pill">'+(x.kind==='international'?tx('Internacional', "International"):'Local')+'</span><h2>'+e(x.name)+'</h2></div>'+btn(tx('Editar viaje', "Edit trip"),'trip-edit','','small')+tx('</div><nav class="tabs" aria-label="Secciones del viaje">', "</div><nav class=\"tabs\" aria-label=\"Trip sections\">")+[['plan','Plan'],['list','Checklist'],['sources',tx('Fuentes', "Sources")]].map(([a,b])=>btn(b,'tab',a,tab===a?'active':'')).join('')+'</nav>'+(tab==='plan'?plan(x):tab==='list'?list(x):references(x));
+}
+function textExportDialog(trip){
+ const title=tx('Exportar checklist como texto','Export checklist as text');
+ by('#dialog-content').innerHTML='<h2 id="dialog-title">'+title+'</h2><p>'+tx('Revisá el texto antes de copiarlo o compartirlo. Puede contener nombres, destinos y tareas personales. No incluye edades ni campos de preferencias aparte.','Review the text before copying or sharing. May contain names, destinations and personal tasks. Ages and separate preference fields are omitted.')+'</p><label>'+tx('Qué exportar','What to export')+'<select name="textScope">'+opt({visible:tx('Vista actual (filtros aplicados)','Current view (active filters)'),all:tx('Checklist completo (sin ocultas)','Full checklist (excluding hidden)')},'visible')+'</select>'+'</label><label>'+tx('Vista previa del texto','Text preview')+'<textarea id="text-preview" rows="12" readonly></textarea></label><p id="text-status" role="status" aria-live="polite"></p><div class="buttons">'+btn(tx('Copiar texto','Copy text'),'text-copy','','primary')+(supportsNativeShare()?btn(tx('Compartir texto','Share text'),'text-share','','small'):'')+btn(tx('Cerrar','Close'),'close')+'</div>';
+ const scope=dlg.querySelector('[name=textScope]'),preview=by('#text-preview'),status=by('#text-status');
+ const update=()=>{const all=checklist(trip).filter(i=>!trip.hidden[i.id]);preview.value=checklistText(trip,scope.value==='visible'?visibleTasks(trip,all):all,language,scope.value);status.textContent=''};
+ scope.onchange=update;
+ dlg.querySelector('[data-act=text-copy]').onclick=async()=>{
+  status.textContent=await copyText(preview.value,preview)?tx('Texto copiado. Podés pegarlo en un mensaje o correo.','Text copied. Paste it into a message or email.'):tx('No se pudo copiar automáticamente. El texto está seleccionado: mantené presionado y elegí Copiar, o usá Ctrl+C.','Automatic copy was unavailable. The text is selected: long-press and choose Copy, or press Ctrl+C.');
+ };
+ if(supportsNativeShare())dlg.querySelector('[data-act=text-share]').onclick=async ev=>{
+  const button=ev.currentTarget;button.disabled=true;
+  try{await shareText(preview.value)}catch{status.textContent=tx('No se pudo compartir. Podés copiar el texto.','Sharing was unavailable. You can copy the text.')}finally{button.disabled=false}
+ };
+ update();dlg.showModal();
 }
 function backupDialog(){
  const content=tx('El archivo contiene tus viajes, viajeros, plantillas, tareas y preferencias. Es un JSON sin cifrar; solo compartilo con quien confiás. No se envía a ningún servidor por la app.','This file contains your trips, travelers, templates, tasks and preferences. It is unencrypted JSON; share only with someone you trust. The app does not upload it to a server.');
@@ -275,6 +292,7 @@ document.addEventListener('click',ev=>{
   if(act==='template-apply'&&x)applyTemplate(x,template);
   if(act==='template-trip')newTripFromTemplate(template);
  }
+ if(act==='text-export'&&x)textExportDialog(x);
  if(act==='backup')backupDialog();
  if(act==='backup-export')exportBackup(b);
  if(act==='demo')demo();

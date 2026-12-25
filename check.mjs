@@ -56,3 +56,5 @@ console.log('OK: plantillas, copias independientes y sin duplicados; español, i
 
 
 await import('./backup-check.mjs');
+
+await import('./text-export-check.mjs');

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {checklistText,copyText,supportsNativeShare,shareText} from './text-export.mjs';
+const trip={name:'Viaje a Panamá',people:[{id:'a',name:'Ana',age:'18',hygiene:true}],legs:[{id:'p',city:'Panamá',country:'Panamá'}],done:{a:true},hidden:{c:true}};
+const tasks=[{id:'a',title:'Pasaporte',cat:'Documentos',person:'a',legs:['p']},{id:'b',title:'Botella',cat:'Equipaje',person:'',legs:[]},{id:'c',title:'Oculta',cat:'Equipaje',person:'',legs:[]}];
+const before=JSON.stringify({trip,tasks});
+const es=checklistText(trip,tasks,'es','all');
+assert.match(es,/Checklist: Viaje a Panamá/);assert.match(es,/1\/2 listos/);assert.match(es,/Documentos\n\[x\] Pasaporte \(Ana · Panamá, Panamá\)/);assert.match(es,/\[ \] Botella \(Compartido\)/);assert.doesNotMatch(es,/Oculta|18|hygiene/);
+const en=checklistText(trip,[tasks[1]],'en','visible');assert.match(en,/Current view · 0\/1 done/);assert.match(en,/Shared/);assert.doesNotMatch(en,/Pasaporte/);
+assert.match(checklistText(trip,[],'en'),/No tasks in this view/);assert.equal(JSON.stringify({trip,tasks}),before);
+let recorded='',selected=0;const preview={focus(){},select(){selected++}};
+assert.equal(await copyText(es,preview,{navigator:{clipboard:{writeText:async text=>{recorded=text}}}}),true);assert.equal(recorded,es);
+assert.equal(await copyText(es,preview,{navigator:{clipboard:{writeText:async()=>{throw Error('denied')}}},document:{execCommand:()=>true}}),true);assert.equal(selected,1);
+assert.equal(await copyText(es,preview,{document:{execCommand:()=>false}}),false);assert.equal(selected,2);
+const cap={isNativePlatform:()=>true,isPluginAvailable:()=>true,Plugins:{Share:{share:async options=>options}}};
+assert.equal(supportsNativeShare(cap),true);assert.deepEqual(await shareText(es,cap),{text:es});assert.equal(supportsNativeShare({}),false);await assert.rejects(shareText(es,{}));
+console.log('Text export filtering, grouping, language, markers, clipboard and native share mocks passed.');

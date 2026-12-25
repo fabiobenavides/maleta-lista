@@ -8,6 +8,10 @@
 
 Maleta Lista creates a travel checklist for each traveler and leg of the trip. Use it for domestic or international trips, including multi-country itineraries that combine flights, cars, buses, trains, ferries, or cruises. No account, backend, or AI required.
 
+### Export a checklist as text
+
+Open a trip’s **Checklist → Export as text**. Choose the current view (including traveler, leg and pending-only filters) or the full checklist excluding hidden tasks. Preview plain text with the trip name, category headings, traveler/destination labels and markers `[x]` for completed or `[ ]` for pending tasks. Copy and paste it into SMS, WhatsApp, email or any other app; the Android APK also offers the system share sheet. Review names and task details before sharing. No internet is required to generate or copy text, and nothing is sent automatically. For preserving and restoring data, use JSON backup instead.
+
 ### Backup and restore
 
 Use **Backup & restore** to export all trips, travelers, legs, checklist completion and hidden tasks, saved forecasts, custom templates and language as a versioned JSON file. Web downloads the file; Android opens the system share sheet (including compatible file managers). To restore, select your JSON file and explicitly confirm replacement of all existing data. Export current data first. Invalid, incompatible or oversized files (maximum 5 MB) are rejected. The unencrypted file contains personal information; share it only with trusted people. No server or AI is involved. A backup can be used across browsers, devices and the APK. The APK's share sheet/file picker are provided by Android; their destinations may need internet, but exporting/restoring local files does not.
@@ -103,6 +107,10 @@ If you used the app on another site or in another browser, your saved trips will
 **App pública:** [Abrir Maleta Lista](https://fabiobenavides.github.io/maleta-lista/) · [English](https://fabiobenavides.github.io/maleta-lista/?lang=en)
 
 Maleta Lista arma un checklist de viaje para cada persona y tramo. Sirve para viajes locales e internacionales, incluso cuando combinás avión, auto, bus, tren, ferry o crucero y visitás varios países. No requiere cuenta, backend ni IA.
+
+### Exportar un checklist como texto
+
+En un viaje, abrí **Checklist → Exportar como texto**. Elegí la vista actual (con filtros por viajero, tramo o solo pendientes) o el checklist completo sin tareas ocultas. Revisá el texto con nombre del viaje, grupos, viajeros/destinos y marcas `[x]` para las tareas listas o `[ ]` para las pendientes. Copialo y pegalo en SMS, WhatsApp, correo u otra app; el APK también permite abrir el menú de compartir de Android. Revisá nombres y tareas antes de compartir. No requiere internet para generar o copiar el texto ni envía nada automáticamente. Para conservar y restaurar datos, usá el respaldo JSON.
 
 ### Copias de seguridad y restauración
 

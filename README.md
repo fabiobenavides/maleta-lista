@@ -8,6 +8,10 @@
 
 Maleta Lista creates a travel checklist for each traveler and leg of the trip. Use it for domestic or international trips, including multi-country itineraries that combine flights, cars, buses, trains, ferries, or cruises. No account, backend, or AI required.
 
+### Export or import one trip (JSON)
+
+Open a trip and choose **Export this trip → Export JSON**. The file contains only that trip, including its travelers, itinerary, saved forecasts, custom tasks, checklist mode, completed and hidden tasks. Your other trips, saved template library and language preference are excluded. In the receiving app choose **Import trip**, select the JSON, review the summary, and choose **Import as copy**. A numbered name is suggested if a trip with the same name already exists; you may rename it before importing. The copy uses independent IDs and never replaces existing trips, templates or language. Use the full backup separately for complete restoration. The web downloads the file; Android can share it through compatible apps. Individual trip files are unencrypted, limited to 5 MB and incompatible with the full-restore import.
+
 ### Export a checklist as text
 
 Open a trip’s **Checklist → Export as text**. Choose the current view (including traveler, leg and pending-only filters) or the full checklist excluding hidden tasks. Preview plain text with the trip name, category headings, traveler/destination labels and markers `[x]` for completed or `[ ]` for pending tasks. Copy and paste it into SMS, WhatsApp, email or any other app; the Android APK also offers the system share sheet. Review names and task details before sharing. No internet is required to generate or copy text, and nothing is sent automatically. For preserving and restoring data, use JSON backup instead.
@@ -107,6 +111,10 @@ If you used the app on another site or in another browser, your saved trips will
 **App pública:** [Abrir Maleta Lista](https://fabiobenavides.github.io/maleta-lista/) · [English](https://fabiobenavides.github.io/maleta-lista/?lang=en)
 
 Maleta Lista arma un checklist de viaje para cada persona y tramo. Sirve para viajes locales e internacionales, incluso cuando combinás avión, auto, bus, tren, ferry o crucero y visitás varios países. No requiere cuenta, backend ni IA.
+
+### Exportar o importar un viaje individual (JSON)
+
+Abrí un viaje y elegí **Exportar este viaje → Exportar JSON**. El archivo contiene solo ese viaje, con sus viajeros, itinerario, pronósticos guardados, tareas propias, modo del checklist, tareas marcadas y ocultas. No incluye otros viajes, la biblioteca de plantillas ni el idioma. En la app del destinatario, elegí **Importar viaje**, seleccioná el JSON, revisá el resumen y elegí **Importar como copia**. Si ya existe un viaje con ese nombre, se sugiere uno numerado; podés cambiarlo antes de importar. La copia tiene identificadores independientes y no reemplaza viajes, plantillas ni idioma existentes. Usá el respaldo completo por separado para restaurar todos los datos. La web descarga el archivo; Android permite compartirlo con apps compatibles. El JSON no está cifrado, tiene un límite de 5 MB y no se puede importar como un respaldo completo.
 
 ### Exportar un checklist como texto
 

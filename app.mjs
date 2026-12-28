@@ -1,5 +1,5 @@
 import {checklistText,copyText,supportsNativeShare,shareText} from './text-export.mjs';
-import {createBackup,parseBackup,restoreBackup,MAX_BACKUP_BYTES} from './backup.mjs';
+import {createBackup,parseBackup,restoreBackup,MAX_BACKUP_BYTES,createTripBackup,parseTripBackup,suggestTripName,importTripBackup} from './backup.mjs?v=trip-transfer-1';
 import {presetTemplates, cleanTasks, copyTemplateTasks, maxTemplateTasks, maxTaskLength} from './templates.mjs';
 import {language, locale, languageUrl, tx} from './language.mjs';
 import {modes,seasons,activities,sources,official,seasonText,signals,checklist,dateText} from './rules.mjs?v=templates-1';
@@ -150,10 +150,10 @@ function editCustomTask(trip, task){
 }
 
 function render(){
- const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+btn(tx('Copias de seguridad','Backup & restore'),'backup')+btn(page==='templates'?tx('Volver a viajes','Back to trips'):tx('Plantillas','Templates'),'templates-toggle')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
+ const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+btn(tx('Importar viaje','Import trip'),'trip-import')+btn(tx('Copias de seguridad','Backup & restore'),'backup')+btn(page==='templates'?tx('Volver a viajes','Back to trips'):tx('Plantillas','Templates'),'templates-toggle')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
  if(page==='templates'){by('#app').innerHTML=templateLibrary(x);return;}
  if(!x){by('#app').innerHTML=tx('<section class="panel"><h2>Armá tu primer viaje</h2><p class="empty">Empezá con un destino cercano o con una ruta por varios países. Podés probar primero el ejemplo con un vuelo y un ferry.</p></section>', "<section class=\"panel\"><h2>Plan your first trip</h2><p class=\"empty\">Start with a nearby destination or a trip across several countries. Try the sample trip with a flight and a ferry.</p></section>");return;}
- by('#app').innerHTML='<div class="row between triphead"><div><span class="pill">'+(x.kind==='international'?tx('Internacional', "International"):'Local')+'</span><h2>'+e(x.name)+'</h2></div>'+btn(tx('Editar viaje', "Edit trip"),'trip-edit','','small')+tx('</div><nav class="tabs" aria-label="Secciones del viaje">', "</div><nav class=\"tabs\" aria-label=\"Trip sections\">")+[['plan','Plan'],['list','Checklist'],['sources',tx('Fuentes', "Sources")]].map(([a,b])=>btn(b,'tab',a,tab===a?'active':'')).join('')+'</nav>'+(tab==='plan'?plan(x):tab==='list'?list(x):references(x));
+ by('#app').innerHTML='<div class="row between triphead"><div><span class="pill">'+(x.kind==='international'?tx('Internacional', "International"):'Local')+'</span><h2>'+e(x.name)+'</h2></div>'+'<div class="buttons">'+btn(tx('Editar viaje', "Edit trip"),'trip-edit','','small')+btn(tx('Exportar este viaje','Export this trip'),'trip-export','','small')+'</div>'+tx('</div><nav class="tabs" aria-label="Secciones del viaje">', "</div><nav class=\"tabs\" aria-label=\"Trip sections\">")+[['plan','Plan'],['list','Checklist'],['sources',tx('Fuentes', "Sources")]].map(([a,b])=>btn(b,'tab',a,tab===a?'active':'')).join('')+'</nav>'+(tab==='plan'?plan(x):tab==='list'?list(x):references(x));
 }
 function textExportDialog(trip){
  const title=tx('Exportar checklist como texto','Export checklist as text');
@@ -189,22 +189,66 @@ function backupDialog(){
  };
  dlg.showModal();
 }
+async function shareJson(content,filename,title){
+ const cap=globalThis.Capacitor;
+ if(cap?.isNativePlatform?.()){
+  if(!cap.isPluginAvailable('Filesystem')||!cap.isPluginAvailable('Share'))throw Error('Native export not available');
+  const {Filesystem,Share}=cap.Plugins;
+  const file=await Filesystem.writeFile({path:filename,data:content,directory:'CACHE',encoding:'utf8'});
+  await Share.share({title,files:[file.uri]});
+ }else{
+  const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),a=document.createElement('a');
+  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+}
+const exportFilename=prefix=>prefix+'-'+new Date().toISOString().slice(0,10)+'-'+crypto.randomUUID()+'.json';
 async function exportBackup(button){
  button.disabled=true;
  try{
-  const content=createBackup(db,language),filename='maleta-lista-'+new Date().toISOString().slice(0,10)+'-'+crypto.randomUUID()+'.json';
-  const cap=globalThis.Capacitor;
-  if(cap?.isNativePlatform?.()){
-   if(!cap.isPluginAvailable('Filesystem')||!cap.isPluginAvailable('Share'))throw Error('Native backup not available');
-   const {Filesystem,Share}=cap.Plugins;
-   const file=await Filesystem.writeFile({path:filename,data:content,directory:'CACHE',encoding:'utf8'});
-   await Share.share({title:tx('Respaldo de Maleta Lista','Maleta Lista backup'),files:[file.uri]});
-  }else{
-   const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),a=document.createElement('a');
-   a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }
+  await shareJson(createBackup(db,language),exportFilename('maleta-lista'),tx('Respaldo de Maleta Lista','Maleta Lista backup'));
  }catch{toast(tx('No se pudo exportar o compartir el respaldo.','Could not export or share the backup.'))}
  finally{button.disabled=false}
+}
+function exportTripDialog(trip){
+ by('#dialog-content').innerHTML='<h2 id="dialog-title">'+tx('Exportar este viaje','Export this trip')+'</h2><p>'+e(trip.name)+'</p><p class="muted">'+tx('El JSON incluye solo este viaje: viajeros, destinos, tareas, progreso, tareas ocultas y pronósticos guardados. No incluye otros viajes ni tus plantillas o preferencias. Contiene información personal sin cifrar; compartilo solo con personas de confianza.','The JSON includes only this trip: travelers, destinations, tasks, progress, hidden tasks and saved forecasts. It does not include other trips or your templates or preferences. It contains unencrypted personal information; share only with people you trust.')+'</p><div class="buttons">'+btn(tx('Cerrar','Close'),'close')+btn(tx('Exportar JSON','Export JSON'),'trip-export-confirm','','primary')+'</div>';
+ dlg.querySelector('[data-act=trip-export-confirm]').onclick=async ev=>{
+  const button=ev.currentTarget;button.disabled=true;
+  try{await shareJson(createTripBackup(trip),exportFilename('maleta-lista-viaje'),tx('Viaje de Maleta Lista','Maleta Lista trip'))}
+  catch{toast(tx('No se pudo exportar o compartir el viaje.','Could not export or share the trip.'))}
+  finally{button.disabled=false}
+ };
+ dlg.showModal();
+}
+function importTripDialog(){
+ by('#dialog-content').innerHTML='<h2 id="dialog-title">'+tx('Importar viaje','Import trip')+'</h2><p>'+tx('Elegí un JSON exportado desde “Exportar este viaje”. Se agregará como una copia independiente; tus otros viajes, plantillas e idioma se mantienen.','Choose a JSON file from “Export this trip”. It will be added as an independent copy; your other trips, templates and language stay unchanged.')+'</p><label>'+tx('Elegir archivo de viaje','Choose trip file')+'<input type="file" id="trip-file" accept=".json,application/json"></label><p id="trip-import-status" role="status" aria-live="polite"></p><form id="trip-import-form" hidden><p id="trip-import-preview"></p>'+fields('name',tx('Nombre para la copia','Name for the copy'),'','required maxlength="80"')+'<div class="buttons"><button class="primary" type="submit">'+tx('Importar como copia','Import as copy')+'</button></div></form><div class="buttons">'+btn(tx('Cerrar','Close'),'close')+'</div>';
+ const form=by('#trip-import-form'),status=by('#trip-import-status'),preview=by('#trip-import-preview');
+ let readRequest=0,backup=null;
+ by('#trip-file').onchange=async ev=>{
+  const input=ev.target,file=input.files?.[0];input.value='';if(!file)return;const request=++readRequest;
+  backup=null;form.hidden=true;status.textContent='';
+  if(file.size>MAX_BACKUP_BYTES){status.textContent=tx('Archivo demasiado grande (máximo 5 MB).','File too large (5 MB maximum).');return}
+  try{
+   const parsed=parseTripBackup(await file.text());
+   if(!status.isConnected||!dlg.open||request!==readRequest)return;
+   const trip=parsed.trip;
+   preview.textContent=trip.name+' · '+tx('Viajeros: ','Travelers: ')+trip.people.length+' · '+tx('Destinos: ','Destinations: ')+trip.legs.length+' · '+tx('Tareas propias: ','Custom tasks: ')+trip.custom.length;
+   form.elements.name.value=suggestTripName(db,parsed);backup=parsed;form.hidden=false;
+  }catch{if(status.isConnected&&request===readRequest)status.textContent=tx('Archivo de viaje inválido o incompatible. Para un respaldo completo, usá Copias de seguridad. No se cambió ningún dato.','Invalid or incompatible trip file. For a full backup, use Backup & restore. No data changed.')}
+ };
+ form.onsubmit=ev=>{
+  ev.preventDefault();if(!backup||form.hidden)return;
+  try{
+   const result=importTripBackup(localStorage,db,backup,form.elements.name.value,id,true);
+   db=result.data;dlg.close();page='trip';tab='plan';resetFilters();render();
+   toast(tx('Viaje importado como copia. Tus otros viajes siguen intactos.','Trip imported as a copy. Your other trips are unchanged.'));
+  }catch(err){
+   status.textContent=err.message==='tripNameDuplicate'?tx('Ya existe un viaje con ese nombre. Elegí otro.','A trip with that name already exists. Choose another.'):
+    err.message==='tripNameInvalid'?tx('Ingresá un nombre válido de hasta 80 caracteres.','Enter a valid name of up to 80 characters.'):
+    err.message==='tripStorageFail'?tx('No se pudo guardar el viaje. Tus datos actuales no cambiaron.','Could not save the trip. Your current data did not change.'):
+    tx('No se pudo importar el viaje. No se cambió ningún dato.','Could not import the trip. No data changed.');
+  }
+ };
+ dlg.showModal();
 }
 function dialog(title,content,saveFn,remove){
  by('#dialog-content').innerHTML='<h2 id="dialog-title">'+title+'</h2><form id="editor">'+content+'<footer class="row between"><div>'+(remove?btn(tx('Eliminar', "Delete"),'remove-confirm','','danger'):'')+'</div><div class="buttons">'+btn(tx('Cancelar', "Cancel"),'close')+tx('<button class="primary">Guardar</button></div></footer></form>', "<button class=\"primary\">Save</button></div></footer></form>");
@@ -293,6 +337,8 @@ document.addEventListener('click',ev=>{
   if(act==='template-trip')newTripFromTemplate(template);
  }
  if(act==='text-export'&&x)textExportDialog(x);
+ if(act==='trip-export'&&x)exportTripDialog(x);
+ if(act==='trip-import')importTripDialog();
  if(act==='backup')backupDialog();
  if(act==='backup-export')exportBackup(b);
  if(act==='demo')demo();

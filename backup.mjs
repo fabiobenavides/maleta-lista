@@ -58,11 +58,14 @@ function validate(x){
  obj(x,['app','version','language','data']);one(x.app,['maleta-lista']);one(x.version,[1]);one(x.language,['en','es']);validateData(x.data);return x;
 }
 const bytes=s=>new TextEncoder().encode(s).length;
+function repairTripReferences(t){
+ for(const c of t.custom){if(c.person&&!t.people.some(p=>p.id===c.person))c.person='';c.legs=c.legs.filter(id=>t.legs.some(l=>l.id===id))}
+}
 export function createBackup(data,language){
  const value=JSON.parse(JSON.stringify({app:'maleta-lista',version:1,language,data}));
  // Legacy deletes left dangling custom-task associations; keep tasks and their marks,
  // repairing only references to travelers/legs which no longer exist.
- for(const t of value.data.trips)for(const c of t.custom){if(c.person&&!t.people.some(p=>p.id===c.person))c.person='';c.legs=c.legs.filter(id=>t.legs.some(l=>l.id===id))}
+ for(const t of value.data.trips)repairTripReferences(t);
  validate(value);const content=JSON.stringify(value,null,2);if(bytes(content)>MAX_BACKUP_BYTES)fail();return content;
 }
 export function parseBackup(raw){
@@ -80,4 +83,82 @@ export function restoreBackup(storage,backup,confirmed){
  try{storage.setItem(STORAGE_KEY,JSON.stringify(backup.data))}
  catch(err){try{if(previous===null)storage.removeItem(LANGUAGE_KEY);else storage.setItem(LANGUAGE_KEY,previous)}catch{}throw err}
  return true;
+}
+
+// Single-trip files deliberately use a different envelope from full backups.
+// They contain neither other trips nor the recipient's templates or preferences.
+const TRIP_TYPE='maleta-lista-trip';
+function validateTripBackup(value){
+ obj(value,['app','version','trip']);one(value.app,[TRIP_TYPE]);one(value.version,[1]);
+ validateData({active:value.trip?.id,trips:[value.trip],templates:[]});
+ return value;
+}
+export function createTripBackup(trip){
+ const copy=JSON.parse(JSON.stringify(trip));
+ repairTripReferences(copy);
+ const value=validateTripBackup({app:TRIP_TYPE,version:1,trip:copy});
+ const content=JSON.stringify(value,null,2);
+ if(bytes(content)>MAX_BACKUP_BYTES)fail();
+ return content;
+}
+export function parseTripBackup(raw){
+ if(typeof raw!=='string'||bytes(raw)>MAX_BACKUP_BYTES)fail();
+ return validateTripBackup(JSON.parse(raw));
+}
+const normalizedName=name=>name.trim().normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const nameTaken=(db,name)=>db.trips.some(t=>normalizedName(t.name)===normalizedName(name));
+export function suggestTripName(db,backup){
+ const name=validateTripBackup(backup).trip.name.trim().slice(0,80);
+ if(!nameTaken(db,name))return name;
+ for(let i=2;i<=db.trips.length+2;i++){
+  const suffix=' ('+i+')', candidate=name.slice(0,80-suffix.length)+suffix;
+  if(!nameTaken(db,candidate))return candidate;
+ }
+ fail();
+}
+export function importTripBackup(storage,db,backup,name,makeId,confirmed){
+ if(confirmed!==true)return false;
+ const source=validateTripBackup(backup).trip;
+ name=typeof name==='string'?name.trim():'';
+ if(!name||name.length>80)throw Error('tripNameInvalid');
+ if(nameTaken(db,name))throw Error('tripNameDuplicate');
+ if(db.trips.length>=10000)fail();
+ // Use fresh identities for the copy, including all referenced task identities.
+ const used=new Set();
+ const remember=t=>{
+  used.add(t.id);
+  for(const p of t.people)used.add(p.id);
+  for(const l of t.legs)used.add(l.id);
+  for(const c of t.custom)used.add(c.id.slice(2));
+  for(const key of [...Object.keys(t.done),...Object.keys(t.hidden)]){
+   const parts=key.split(':');if(['p','l','c'].includes(parts[0].toLowerCase()))used.add(parts[1]);
+  }
+ };
+ db.trips.forEach(remember);remember(source);for(const tpl of db.templates)used.add(tpl.id);
+ function fresh(){
+  for(let i=0;i<20;i++){const next=makeId();ident(next);if(!used.has(next)){used.add(next);return next}}
+  fail();
+ }
+ const people=new Map(),legs=new Map(),custom=new Map();
+ function remap(map,old){if(!map.has(old))map.set(old,fresh());return map.get(old)}
+ function remapMarks(marks){
+  return Object.fromEntries(Object.entries(marks).map(([key,value])=>{
+   const [type,old,task]=key.split(':'),kind=type.toLowerCase();
+   if(kind==='g'||(kind==='p'&&old.toLowerCase()==='general'))return [key,value];
+   if(kind==='p')return [type+':'+remap(people,old)+':'+task,value];
+   if(kind==='l')return [type+':'+remap(legs,old)+':'+task,value];
+   return [type+':'+remap(custom,old),value];
+  }));
+ }
+ const trip=JSON.parse(JSON.stringify(source));
+ trip.id=fresh();trip.name=name;
+ trip.people=trip.people.map(p=>({...p,id:remap(people,p.id)}));
+ trip.legs=trip.legs.map(l=>({...l,id:remap(legs,l.id)}));
+ trip.custom=trip.custom.map(c=>({...c,id:'c:'+remap(custom,c.id.slice(2)),person:c.person?remap(people,c.person):'',legs:c.legs.map(l=>remap(legs,l))}));
+ trip.done=remapMarks(trip.done);trip.hidden=remapMarks(trip.hidden);
+ validateTripBackup({app:TRIP_TYPE,version:1,trip});
+ const data={...db,active:trip.id,trips:[...db.trips,trip]};
+ // One storage write; don't change existing data or the in-memory state on failure.
+ try{storage.setItem(STORAGE_KEY,JSON.stringify(data))}catch{throw Error('tripStorageFail')}
+ return {data,tripId:trip.id};
 }

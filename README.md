@@ -45,7 +45,11 @@ Open Maleta Lista in Chrome and choose **⋮ → Install and create shortcut →
 
 In addition to GitHub Pages, you can build an Android app using Capacitor 8. Its HTML, CSS, JavaScript and icons are packaged inside the APK: trips, travelers, legs, templates and checklists work offline from the first launch. City lookup, forecast updates and external sources still need internet. Saved forecasts show their retrieval time and cannot update offline. The APK keeps its own storage separate from Chrome/GitHub Pages; existing trips do not transfer automatically.
 
-#### Option 1: build the APK using GitHub Actions
+#### Permanently signed APK and in-place updates (recommended for distribution)
+
+Generate and safeguard your own Maleta Lista key once, configure the `android-release` environment in GitHub, then run **Android release APK** from `main`. Only the signed release artifact is intended for ongoing installation and updates. Follow the [bilingual setup, signing and one-time migration guide](docs/android-release-signing.md#english). Existing debug APKs signed with a different key require an external verified JSON backup and a one-time reinstall. Future releases keep the same app ID and certificate and increase the version code.
+
+#### Option 1: build a debug APK using GitHub Actions
 
 You do not need Android Studio or the SDK installed on your computer for this option.
 
@@ -55,7 +59,7 @@ You do not need Android Studio or the SDK installed on your computer for this op
 4. Open the run for the desired branch and commit, wait for it to succeed, then download **maleta-lista-android-debug** under **Summary → Artifacts**.
 5. Extract the ZIP: it contains `app-debug.apk`. Artifacts are retained for 14 days. While the change is only in a pull request, you can download the artifact from its successful run instead of dispatching the workflow from `main`.
 
-#### Option 2: build the APK on Windows
+#### Option 2: build a debug APK on Windows
 
 Internet is required to download build dependencies. Install Node.js 24, JDK 21 and Android Studio with Android SDK API 36 and Build Tools 36.0.0, following the Capacitor 8 requirements ([requirements](https://capacitorjs.com/docs/v8/getting-started/environment-setup)). Set `JAVA_HOME` and `ANDROID_HOME`; accept SDK licenses and install the platform specified in `android-build/android/variables.gradle` after preparing the project.
 
@@ -75,7 +79,7 @@ Find the APK at `android-build/android/app/build/outputs/apk/debug/app-debug.apk
 
 Copy only the APK built by your repository or your own local build to the phone, open it from the file manager and allow installation from that source if Android prompts. Google Play installation is not required.
 
-**Testing and updates:** this is a debug-signed test APK, not a production release. Preserve the application ID (`dev.fabesa.maletalista`) and the same signing key for in-place updates. CI runners can generate different debug keys: do not uninstall if you need to keep your trips. For ongoing use, build locally with the same debug key (keep `%USERPROFILE%\.android\debug.keystore` on Windows) or create a signed release using a safely backed-up private key ([APK signing](https://developer.android.com/studio/publish/app-signing)); never commit the key. Android may require permission to install from the selected source. Test first launch, trip/template creation, checkmarks and reopening in airplane mode.
+**Testing and updates:** the Android APK workflow and local default build generate debug-signed test APKs only. These are not intended for distribution or updating the permanently signed release. Keep `dev.fabesa.maletalista` unchanged. A different debug certificate cannot update an existing installation. Do not uninstall without a verified external backup; use the signed release workflow described above for ongoing use. Test first launch, trip/template creation, checkmarks and reopening in airplane mode.
 
 ### Data and sources
 
@@ -149,7 +153,11 @@ Abrí Maleta Lista en Chrome y tocá **⋮ → Instalar y crear acceso directo �
 
 Además de GitHub Pages, podés compilar una app Android con Capacitor 8. Los archivos HTML, CSS, JavaScript e íconos quedan dentro del APK: podés crear viajes, editar viajeros y tramos, usar plantillas y marcar el checklist desde el primer inicio sin internet. Buscar ciudades, actualizar el pronóstico y abrir fuentes externas sí requiere conexión. Los pronósticos guardados llevan su fecha de consulta y no se actualizan sin internet. El almacenamiento del APK es independiente de Chrome/GitHub Pages; tus viajes existentes no se transfieren automáticamente.
 
-#### Opción 1: generar el APK en GitHub Actions
+#### APK con firma permanente y actualizaciones sin desinstalar (recomendada para distribuir)
+
+Generá y respaldá tu propia clave de Maleta Lista una sola vez, configurá el ambiente `android-release` en GitHub y ejecutá **Android release APK** desde `main`. Solo el artefacto release firmado se destina a instalar y actualizar de forma continua. Seguí la [guía bilingüe de configuración, firma y migración única](docs/android-release-signing.md#español). Un APK debug con otra firma requiere respaldo JSON externo verificado y una reinstalación por única vez. Los releases siguientes conservan el ID y certificado e incrementan el código de versión.
+
+#### Opción 1: generar el APK debug en GitHub Actions
 
 No necesitás instalar Android Studio ni el SDK en tu computadora para esta opción.
 
@@ -159,7 +167,7 @@ No necesitás instalar Android Studio ni el SDK en tu computadora para esta opci
 4. Abrí la ejecución correspondiente a la rama y commit deseados, esperá que finalice correctamente y, en **Summary → Artifacts**, descargá **maleta-lista-android-debug**.
 5. Descomprimí el ZIP: contiene `app-debug.apk`. Los artefactos se conservan 14 días. Mientras el cambio esté únicamente en un pull request, podés descargar el artefacto de su ejecución exitosa en lugar de lanzar el workflow desde `main`.
 
-#### Opción 2: generar el APK en Windows
+#### Opción 2: generar el APK debug en Windows
 
 Necesitás internet para descargar dependencias y compilar. Instalá Node.js 24, JDK 21 y Android Studio con SDK Android API 36 y Build Tools 36.0.0, según los requisitos de Capacitor 8 ([requisitos](https://capacitorjs.com/docs/v8/getting-started/environment-setup)). Configurá `JAVA_HOME` y `ANDROID_HOME`; en SDK Manager aceptá las licencias e instalá la plataforma indicada por `android-build/android/variables.gradle` después de preparar el proyecto.
 
@@ -179,7 +187,7 @@ El APK estará en `android-build/android/app/build/outputs/apk/debug/app-debug.a
 
 Copiá únicamente el APK generado por tu repo o por tu propia compilación al teléfono, abrilo desde el administrador de archivos y permití la instalación desde esa fuente si Android lo solicita. No es necesario instalar desde Google Play.
 
-**Pruebas y actualización:** este APK está firmado para depuración, no es una distribución de producción. Para actualizar sin desinstalar ni perder datos, conservá el mismo ID (`dev.fabesa.maletalista`) y la misma clave de firma. Cada runner de CI puede generar otra clave de depuración: no desinstalés la app si necesitás conservar tus viajes. Para uso continuado, compilá localmente con tu misma clave de depuración (conservá `%USERPROFILE%\.android\debug.keystore` en Windows) o generá una versión release firmada con una clave propia respaldada de forma segura ([firma de APK](https://developer.android.com/studio/publish/app-signing)); no subás la clave a GitHub. Android puede exigir permiso para instalar desde la fuente elegida. Tras instalar, probá modo avión, primer arranque, crear un viaje y plantilla, marcar tareas y reabrir sin conexión.
+**Pruebas y actualización:** el workflow Android APK y la compilación local predeterminada generan APK debug para pruebas. No se destinan a distribuir ni actualizar releases firmados permanentemente. Conservá el mismo ID (`dev.fabesa.maletalista`). Una firma debug distinta no puede actualizar la instalación existente. No desinstalés sin un respaldo externo verificado; utilizá el workflow de release firmado descrito arriba para uso continuado. Tras instalar, probá modo avión, primer arranque, crear un viaje y plantilla, marcar tareas y reabrir sin conexión.
 
 ### Datos y fuentes
 

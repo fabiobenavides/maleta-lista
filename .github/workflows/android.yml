@@ -28,6 +28,7 @@ jobs:
         run: |
           for file in *.mjs; do node --check "$file"; done
           node check.mjs
+          node android-build/versioning.test.mjs
       - name: Install pinned Android build dependencies
         working-directory: android-build
         run: npm ci
@@ -64,3 +65,11 @@ jobs:
           path: android-build/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Compile unsigned release without signing secrets
+        working-directory: android-build
+        env:
+          MALETA_LISTA_RELEASE_RUN_NUMBER: '1'
+        run: |
+          npm run android:prepare
+          (cd android && bash gradlew assembleRelease)
+          test -f android/app/build/outputs/apk/release/app-release-unsigned.apk

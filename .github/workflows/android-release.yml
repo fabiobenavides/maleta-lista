@@ -1,0 +1,159 @@
+name: Android release APK
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maleta-lista-android-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Require main branch
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Signed releases must be run from main."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check web application and release numbering
+        run: |
+          for file in *.mjs; do node --check "$file"; done
+          node check.mjs
+          node android-build/versioning.test.mjs
+      - name: Install pinned Android build dependencies
+        working-directory: android-build
+        run: npm ci
+      - name: Prepare release version
+        working-directory: android-build
+        env:
+          MALETA_LISTA_RELEASE_RUN_NUMBER: ${{ github.run_number }}
+        run: npm run android:prepare
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Install compile Android SDK
+        run: |
+          SDK=$(sed -nE 's/^[[:space:]]*compileSdkVersion[[:space:]]*=[[:space:]]*([0-9]+).*$/\1/p' android-build/android/variables.gradle)
+          test -n "$SDK"
+          sdkmanager "platforms;android-$SDK"
+      - name: Assemble unsigned release APK
+        working-directory: android-build/android
+        run: bash gradlew assembleRelease
+      - name: Verify bundled offline assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import json
+          staged = Path('android-build/www')
+          apk = Path('android-build/android/app/build/outputs/apk/release/app-release-unsigned.apk')
+          with ZipFile(apk) as archive:
+              for file in staged.iterdir():
+                  assert archive.read('assets/public/' + file.name) == file.read_bytes(), file.name
+              config = json.loads(archive.read('assets/capacitor.config.json'))
+              assert config['appId'] == 'dev.fabesa.maletalista', config
+              assert not config.get('server', {}).get('url'), config
+          print('Verified bundled runtime files and local launch configuration.')
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maleta-lista-unsigned-intermediate-do-not-install
+          path: android-build/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  sign:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The owner must create this environment and restrict it to main.
+    # Build/dependency scripts never run in this separate signing job.
+    environment: android-release
+    steps:
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Install signing tools
+        run: sdkmanager "build-tools;36.0.0"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: maleta-lista-unsigned-intermediate-do-not-install
+          path: unsigned
+      - name: Sign and verify release APK
+        env:
+          MALETA_LISTA_KEYSTORE_BASE64: ${{ secrets.MALETA_LISTA_KEYSTORE_BASE64 }}
+          MALETA_LISTA_KEYSTORE_PASSWORD: ${{ secrets.MALETA_LISTA_KEYSTORE_PASSWORD }}
+          MALETA_LISTA_CERT_SHA256: ${{ vars.MALETA_LISTA_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$MALETA_LISTA_KEYSTORE_BASE64" || -z "$MALETA_LISTA_KEYSTORE_PASSWORD" || -z "$MALETA_LISTA_CERT_SHA256" ]]; then
+            echo "::error::Configure the android-release environment (keystore, password and certificate fingerprint); no debug APK fallback."
+            exit 1
+          fi
+          expected=$(printf '%s' "$MALETA_LISTA_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::MALETA_LISTA_CERT_SHA256 must be the owner key's SHA-256 certificate fingerprint."
+            exit 1
+          fi
+          umask 077
+          secret_dir=$(mktemp -d "$RUNNER_TEMP/maleta-lista-signing.XXXXXX")
+          trap 'rm -rf -- "$secret_dir"' EXIT
+          printf '%s' "$MALETA_LISTA_KEYSTORE_BASE64" | base64 --decode > "$secret_dir/maleta-lista.p12"
+          unset MALETA_LISTA_KEYSTORE_BASE64
+
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          unsigned="$PWD/unsigned/app-release-unsigned.apk"
+          test -f "$unsigned"
+          if "$tools/apksigner" verify "$unsigned" >/dev/null 2>&1; then
+            echo "::error::Build unexpectedly produced a signed APK."
+            exit 1
+          fi
+          # Align first: modifying APK contents after signing invalidates signatures.
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$secret_dir/aligned.apk"
+          mkdir -p signed
+          signed="$PWD/signed/maleta-lista-release-v1.0.$GITHUB_RUN_NUMBER.apk"
+          "$tools/apksigner" sign --ks "$secret_dir/maleta-lista.p12" --ks-type PKCS12 \
+            --ks-key-alias maleta-lista --ks-pass env:MALETA_LISTA_KEYSTORE_PASSWORD \
+            --key-pass env:MALETA_LISTA_KEYSTORE_PASSWORD --out "$signed" "$secret_dir/aligned.apk"
+          unset MALETA_LISTA_KEYSTORE_PASSWORD
+
+          report=$("$tools/apksigner" verify --verbose --print-certs "$signed")
+          mapfile -t fingerprints < <(printf '%s\n' "$report" | sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest: //p')
+          if [[ "${#fingerprints[@]}" != 1 || "${fingerprints[0],,}" != "$expected" ]]; then
+            echo "::error::APK certificate does not match the owner's configured SHA-256 fingerprint."
+            exit 1
+          fi
+          "$tools/zipalign" -c -P 16 4 "$signed"
+          badging=$("$tools/aapt" dump badging "$signed")
+          version_code=$((1000 + GITHUB_RUN_NUMBER))
+          package_prefix="package: name='dev.fabesa.maletalista' versionCode='$version_code' versionName='1.0.$GITHUB_RUN_NUMBER'"
+          if [[ "$badging" != "$package_prefix"* ]] || grep -q '^application-debuggable' <<< "$badging"; then
+            echo "::error::Generated APK has incorrect package/version or is debuggable."
+            exit 1
+          fi
+          echo "Verified release package dev.fabesa.maletalista, versionCode $version_code, owner certificate $expected."
+          sha256sum "$signed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maleta-lista-android-release-v1.0.${{ github.run_number }}
+          path: signed/maleta-lista-release-v1.0.${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true

@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { APP_ID, buildVersion, setBuildVersion } from './versioning.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -25,6 +26,7 @@ function stage() {
   mkdirSync(www, { recursive: true });
   for (const file of assets) copyFileSync(join(root, file), join(www, file));
   const cfg = JSON.parse(readFileSync(join(here, 'capacitor.config.json'), 'utf8'));
+  assert.equal(cfg.appId, APP_ID, 'The installed application ID cannot change');
   assert.equal(cfg.webDir, 'www');
   assert.ok(!cfg.server?.url, 'The APK must start from packaged assets, not a remote server');
   console.log('Staged ' + assets.length + ' local runtime files');
@@ -44,12 +46,18 @@ function icon() {
 }
 const flag = process.argv[2];
 assert.ok(flag === undefined || flag === '--stage' || flag === '--build');
+const releaseRun = process.env.MALETA_LISTA_RELEASE_RUN_NUMBER;
+assert.ok(releaseRun === undefined || flag === undefined, 'Release versions must be prepared separately from debug builds');
+const version = buildVersion(releaseRun);
 stage();
 if (flag !== '--stage') {
   const cap = join(here, 'node_modules', '@capacitor', 'cli', 'bin', 'capacitor');
   if (!existsSync(android)) run(process.execPath, [cap, 'add', 'android']);
   run(process.execPath, [cap, 'sync', 'android']);
   icon();
+  const gradlePath = join(android, 'app', 'build.gradle');
+  writeFileSync(gradlePath, setBuildVersion(readFileSync(gradlePath, 'utf8'), version));
+  console.log('Android version ' + version.name + ' (code ' + version.code + ')');
   for (const file of assets) assert.deepEqual(readFileSync(join(nativePublic, file)), readFileSync(join(www, file)), file);
   console.log('All runtime files copied into the native application.');
   if (flag === '--build') {

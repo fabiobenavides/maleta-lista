@@ -58,3 +58,15 @@ console.log('OK: plantillas, copias independientes y sin duplicados; español, i
 await import('./backup-check.mjs');
 
 await import('./text-export-check.mjs');
+
+// Settings entry remains accessible before creating a trip and groups all transfer actions.
+import {readFileSync as readUIFile} from "node:fs";
+import assertUI from "node:assert/strict";
+const htmlUI=readUIFile(new URL("./index.html",import.meta.url),"utf8");
+const codeUI=readUIFile(new URL("./app.mjs",import.meta.url),"utf8");
+assertUI.match(htmlUI,/<\/nav><button id="settings"[^>]*aria-controls="settings-dialog"/);
+assertUI.match(htmlUI,/<dialog id="settings-dialog" aria-labelledby="settings-title"/);
+const menuUI=codeUI.slice(codeUI.indexOf("function settingsDialog()"),codeUI.indexOf("function textExportDialog("));
+for(const action of ["trip-edit","trip-export","text-export","backup-open-export","backup-open-import","trip-import"])assertUI.ok(menuUI.includes("'"+action+"'"));
+assertUI.ok(menuUI.includes("trip?'':' disabled'"));
+console.log("Header settings menu checks passed.");

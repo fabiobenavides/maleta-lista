@@ -3,3 +3,6 @@
 .top-tools{justify-content:flex-end}
 
 #text-preview{width:100%;max-width:100%;box-sizing:border-box;resize:vertical;min-height:10rem;white-space:pre-wrap}
+
+/* Compact settings dialog; keep existing trip and backup workflows. */
+#settings-dialog{max-height:calc(100dvh - 32px);overflow:auto}#settings-dialog .settings-group{display:grid;gap:.6rem;border-top:1px solid var(--line);padding:.85rem 0;margin-top:.65rem}#settings-dialog .settings-group button{width:100%;text-align:left;min-height:44px}#settings-dialog .settings-group button:disabled{cursor:default}#settings-dialog p{overflow-wrap:anywhere}#settings-dialog [data-act=settings-close]{min-width:44px}#settings-dialog .row{flex-wrap:nowrap}

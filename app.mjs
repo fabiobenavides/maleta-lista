@@ -65,7 +65,6 @@ function list(x){
  return '<section class="panel"><div class="row between"><h2>Checklist</h2><span class="pill">'+done+tx(' de ', " of ")+items.length+tx(' listos</span></div><div class="progress" role="progressbar" aria-label="Tareas listas" aria-valuemin="0" aria-valuemax="', " ready</span></div><div class=\"progress\" role=\"progressbar\" aria-label=\"Completed tasks\" aria-valuemin=\"0\" aria-valuemax=\"")+Math.max(1,items.length)+'" aria-valuenow="'+done+'"><span style="width:'+Math.round(100*done/Math.max(1,items.length))+'%"></span></div>'+
  tx('<div class="row filters"><select aria-label="Filtrar por viajero" id="personFilter">', "<div class=\"row filters\"><select aria-label=\"Filter by traveler\" id=\"personFilter\">")+opt({all:tx('Todos los viajeros', "All travelers"),shared:tx('Compartido', "Shared"),...ppl},filter.person)+tx('</select><select aria-label="Filtrar por tramo" id="legFilter">', "</select><select aria-label=\"Filter by leg\" id=\"legFilter\">")+opt({all:tx('Todos los tramos', "All legs"),...legs},filter.leg)+'</select><label class="opts"><input type="checkbox" id="pendingFilter"'+(filter.pending?' checked':'')+tx('> Solo pendientes</label></div>', "> Show only pending</label></div>")+
  tx('<form id="custom" class="row custom"><input name="title" aria-label="Tarea personalizada" placeholder="Agregar una tarea propia" required maxlength="160"><button class="primary">Agregar</button></form>', "<form id=\"custom\" class=\"row custom\"><input name=\"title\" aria-label=\"Custom task\" placeholder=\"Add your own task\" required maxlength=\"160\"><button class=\"primary\">Add</button></form>")+
- '<div class="template-actions">'+btn(tx('Exportar como texto','Export as text'),'text-export','','small')+'</div>'+ 
  (filt.length?'<div class="template-actions">'+btn(tx('Guardar esta vista como plantilla','Save this view as a template'),'template-from-view','','small')+'</div>':'')+
  (cats.length?cats.map(c=>'<div class="group"><h3>'+c+'</h3>'+filt.filter(i=>i.cat===c).map(i=>'<div class="check'+(x.done[i.id]?' checked':'')+'"><input type="checkbox" id="check-'+e(i.id)+'" data-check="'+e(i.id)+'"'+(x.done[i.id]?' checked':'')+'><label for="check-'+e(i.id)+'"><span>'+e(i.title)+'</span><small>'+[ppl[i.person]||tx('Compartido', "Shared"),...i.legs.map(v=>legs[v])].map(e).join(' · ')+(i.src?' · '+link(i.src):'')+'</small></label>'+(i.id.startsWith('c:')?btn(tx('Editar','Edit'),'task-edit',i.id,'small'):'')+btn(tx('<span aria-hidden="true">×</span><span class="sr-only">Ocultar tarea</span>', "<span aria-hidden=\"true\">×</span><span class=\"sr-only\">Hide task</span>"),'hide',i.id,'small')+'</div>').join('')+'</div>').join(''):tx('<p class="empty">No hay tareas con estos filtros.</p>', "<p class=\"empty\">No tasks match these filters.</p>"))+
  (all.some(i=>x.hidden[i.id])?'<p class="tinyline">'+btn(tx('Restaurar tareas ocultas', "Restore hidden tasks"),'unhide','','small')+'</p>':'')+'</section>';
@@ -150,10 +149,26 @@ function editCustomTask(trip, task){
 }
 
 function render(){
- const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+btn(tx('Importar viaje','Import trip'),'trip-import')+btn(tx('Copias de seguridad','Backup & restore'),'backup')+btn(page==='templates'?tx('Volver a viajes','Back to trips'):tx('Plantillas','Templates'),'templates-toggle')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
+ const x=t();by('#bar').innerHTML='<div class="row">'+(db.trips.length?tx('<select aria-label="Elegir viaje" id="trip-select">', "<select aria-label=\"Choose a trip\" id=\"trip-select\">")+opt(Object.fromEntries(db.trips.map(z=>[z.id,z.name])),db.active)+'</select>':'')+btn(tx('Nuevo viaje', "New trip"),'trip-add','','primary')+btn(page==='templates'?tx('Volver a viajes','Back to trips'):tx('Plantillas','Templates'),'templates-toggle')+'</div>'+(!db.trips.length?btn(tx('Cargar ejemplo', "Load example"),'demo'):'');
  if(page==='templates'){by('#app').innerHTML=templateLibrary(x);return;}
  if(!x){by('#app').innerHTML=tx('<section class="panel"><h2>Armá tu primer viaje</h2><p class="empty">Empezá con un destino cercano o con una ruta por varios países. Podés probar primero el ejemplo con un vuelo y un ferry.</p></section>', "<section class=\"panel\"><h2>Plan your first trip</h2><p class=\"empty\">Start with a nearby destination or a trip across several countries. Try the sample trip with a flight and a ferry.</p></section>");return;}
- by('#app').innerHTML='<div class="row between triphead"><div><span class="pill">'+(x.kind==='international'?tx('Internacional', "International"):'Local')+'</span><h2>'+e(x.name)+'</h2></div>'+'<div class="buttons">'+btn(tx('Editar viaje', "Edit trip"),'trip-edit','','small')+btn(tx('Exportar este viaje','Export this trip'),'trip-export','','small')+'</div>'+tx('</div><nav class="tabs" aria-label="Secciones del viaje">', "</div><nav class=\"tabs\" aria-label=\"Trip sections\">")+[['plan','Plan'],['list','Checklist'],['sources',tx('Fuentes', "Sources")]].map(([a,b])=>btn(b,'tab',a,tab===a?'active':'')).join('')+'</nav>'+(tab==='plan'?plan(x):tab==='list'?list(x):references(x));
+ by('#app').innerHTML='<div class="row between triphead"><div><span class="pill">'+(x.kind==='international'?tx('Internacional', "International"):'Local')+'</span><h2>'+e(x.name)+'</h2></div>'+tx('</div><nav class="tabs" aria-label="Secciones del viaje">', "</div><nav class=\"tabs\" aria-label=\"Trip sections\">")+[['plan','Plan'],['list','Checklist'],['sources',tx('Fuentes', "Sources")]].map(([a,b])=>btn(b,'tab',a,tab===a?'active':'')).join('')+'</nav>'+(tab==='plan'?plan(x):tab==='list'?list(x):references(x));
+}
+const settings=by('#settings-dialog');
+function settingsDialog(){
+ const trip=t();
+ const tripAction=(label,act)=>'<button type="button" class="small" data-act="'+act+'"'+(trip?'':' disabled')+'>'+label+'</button>';
+ settings.innerHTML='<div class="row between"><h2 id="settings-title">'+tx('Configuración','Settings')+'</h2><button type="button" class="small" data-act="settings-close" aria-label="'+tx('Cerrar','Close')+'">✕</button></div>'+
+  '<section class="settings-group" aria-labelledby="trip-actions-title"><h3 id="trip-actions-title">'+tx('Acciones de viaje','Trip actions')+'</h3><p class="muted">'+(trip?tx('Selección: ','Selected: ')+e(trip.name):tx('Creá o importá un viaje para habilitar estas opciones.','Create or import a trip to enable these options.'))+'</p>'+
+  tripAction(tx('Editar viaje','Edit trip'),'trip-edit')+
+  tripAction(tx('Exportar este viaje (JSON)','Export this trip (JSON)'),'trip-export')+
+  tripAction(tx('Exportar checklist como texto','Export checklist as text'),'text-export')+'</section>'+
+  '<section class="settings-group" aria-labelledby="backup-actions-title"><h3 id="backup-actions-title">'+tx('Copias de seguridad','Backup & restore')+'</h3><p class="muted">'+tx('Transferí un viaje individual o todos tus datos.','Transfer one trip or all your data.')+'</p>'+
+  btn(tx('Exportar todo (JSON)','Export all (JSON)'),'backup-open-export','','small')+
+  btn(tx('Importar respaldo completo','Import full backup'),'backup-open-import','','small')+
+  btn(tx('Importar viaje','Import trip'),'trip-import','','small')+'</section>';
+ settings.showModal();
+ settings.querySelector('[data-act=settings-close]').focus();
 }
 function textExportDialog(trip){
  const title=tx('Exportar checklist como texto','Export checklist as text');
@@ -170,9 +185,14 @@ function textExportDialog(trip){
  };
  update();dlg.showModal();
 }
-function backupDialog(){
+function backupDialog(mode){
  const content=tx('El archivo contiene tus viajes, viajeros, plantillas, tareas y preferencias. Es un JSON sin cifrar; solo compartilo con quien confiás. No se envía a ningún servidor por la app.','This file contains your trips, travelers, templates, tasks and preferences. It is unencrypted JSON; share only with someone you trust. The app does not upload it to a server.');
- by('#dialog-content').innerHTML='<h2 id="dialog-title">'+tx('Copias de seguridad','Backup & restore')+'</h2><p>'+content+'</p><div class="buttons">'+btn(tx('Exportar respaldo','Export backup'),'backup-export','','primary')+'</div><p>'+tx('Antes de restaurar, exportá una copia de tus datos actuales. Restaurar reemplaza todo, no combina archivos.','Before restoring, export your current data. Restore replaces everything; it does not merge files.')+'</p><label>'+tx('Elegir archivo JSON','Choose JSON file')+'<input type="file" id="backup-file" accept=".json,application/json"></label><p id="backup-status" role="status" aria-live="polite"></p><div class="buttons">'+btn(tx('Cerrar','Close'),'close')+'</div>';
+ const exporting=mode==='export';
+ by('#dialog-content').innerHTML='<h2 id="dialog-title">'+(exporting?tx('Exportar respaldo completo','Export full backup'):tx('Importar respaldo completo','Import full backup'))+'</h2><p>'+content+'</p>'+
+  (exporting?'<div class="buttons">'+btn(tx('Exportar respaldo','Export backup'),'backup-export','','primary')+'</div>':
+   '<p>'+tx('Antes de restaurar, exportá una copia de tus datos actuales. Restaurar reemplaza todo, no combina archivos.','Before restoring, export your current data. Restore replaces everything; it does not merge files.')+'</p><label>'+tx('Elegir archivo JSON','Choose JSON file')+'<input type="file" id="backup-file" accept=".json,application/json"></label><p id="backup-status" role="status" aria-live="polite"></p>')+
+  '<div class="buttons">'+btn(tx('Cerrar','Close'),'close')+'</div>';
+ if(exporting){dlg.showModal();return;}
  let readRequest=0;
  by('#backup-file').onchange=async ev=>{
   const input=ev.target,status=by('#backup-status'),file=input.files?.[0];input.value='';if(!file)return;const request=++readRequest;
@@ -318,6 +338,8 @@ async function forecast(l,b){
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('[data-act]');if(!b)return;
  const {act,id:a}=b.dataset,x=t();
+ if(act==='settings'){settingsDialog();return;}
+ if(settings.contains(b)){settings.close();if(act==='settings-close')return;}
  if(act==='templates-toggle'){
   page=page==='templates'?'trip':'templates';render();
   by('[data-act="templates-toggle"]')?.focus();
@@ -339,11 +361,12 @@ document.addEventListener('click',ev=>{
  if(act==='text-export'&&x)textExportDialog(x);
  if(act==='trip-export'&&x)exportTripDialog(x);
  if(act==='trip-import')importTripDialog();
- if(act==='backup')backupDialog();
+ if(act==='backup-open-export')backupDialog('export');
+ if(act==='backup-open-import')backupDialog('import');
  if(act==='backup-export')exportBackup(b);
  if(act==='demo')demo();
  if(act==='trip-add')editTrip();
- if(act==='trip-edit')editTrip(x);
+ if(act==='trip-edit'&&x)editTrip(x);
  if(act==='person-add')editPerson();
  if(act==='person-edit')editPerson(x.people.find(z=>z.id===a));
  if(act==='leg-add')editLeg();
@@ -379,6 +402,7 @@ function initLanguage(){
   privacy:tx('Los viajes y las casillas se guardan en este navegador, sin sincronización. Solo se consulta la ciudad o sus coordenadas en Open-Meteo cuando usás las funciones de clima. No guardés números de pasaporte ni otros datos sensibles.','Trips and checklist progress are saved in this browser and are not synced. Weather functions send only the city or its coordinates to Open-Meteo. Do not save passport numbers or other sensitive information.')
  };
  for(const node of document.querySelectorAll('[data-copy]')) node.textContent=copy[node.dataset.copy];
+ by('#settings').setAttribute('aria-label',tx('Configuración','Settings'));
  const nav=by('#language-switch');nav.setAttribute('aria-label',tx('Idioma','Language'));
  for(const link of nav.querySelectorAll('a')){
   const target=link.hreflang;
